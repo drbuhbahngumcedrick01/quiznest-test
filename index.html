@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizNest</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#35536f">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--fg:#111;--line:#dadce0;--blue:#35536f;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0e1621;--card:#17212b;--fg:#f5f5f5;--line:#2b3947;color-scheme:dark}
+body{font:16px/1.45 Roboto,system-ui,sans-serif;max-width:36rem;margin:auto;padding:.75rem .75rem 5.5rem;color:var(--fg);background:var(--bg);box-sizing:border-box}
+main{background:var(--card);border-radius:14px;padding:1rem}
+h1{font-size:1.4rem;margin:.6rem 0}
+input,textarea,button{font:inherit;padding:.75rem;margin:.3rem 0;box-sizing:border-box;border-radius:10px}
+input,textarea{border:1px solid var(--line);background:var(--card);color:var(--fg)}
+input:focus,textarea:focus{outline:2px solid var(--blue)}
+input:not([type=radio]),textarea{width:100%}
+input[type=radio]{accent-color:var(--blue)}
+button{border:0;background:var(--blue);color:#fff;font-weight:500;cursor:pointer;margin-right:.3rem}
+button:active{opacity:.75}
+#home,#logout{background:none;color:var(--blue)}
+#send,#saveq,#in,#up{width:100%}
+.tabs{display:flex;font-size:.85rem;border-bottom:1px solid var(--line);margin:.5rem 0}
+.tabs button{flex:1;margin:0;background:none;color:var(--blue);border-radius:0;border-bottom:3px solid var(--blue)}
+.tabs button.off{color:#8a96a3;border-color:transparent}
+.card{border-bottom:1px solid var(--line);padding:.8rem 0}
+label{display:block;padding:.6rem;border-radius:10px}
+#timer{position:sticky;top:0;background:var(--blue);color:#fff;border-radius:10px;padding:.6rem;text-align:center}
+h2{font-size:1.1rem;margin:1.2rem 0 .5rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.tile{background:var(--bg);border-radius:12px;padding:.8rem;display:flex;flex-direction:column;gap:.2rem}
+.tile{border:0;margin:0;color:var(--fg);align-items:flex-start;text-align:left}
+.tile span{font-size:1.8rem}.tile small{color:#8a96a3}
+.spin{width:56px;height:56px;border-radius:50%;border:6px solid var(--line);border-top-color:var(--blue);animation:turn .8s linear infinite;position:fixed;top:calc(50% - 28px);left:calc(50% - 28px)}
+@keyframes turn{to{transform:rotate(360deg)}}
+main:has(.spin){background:none}
+#theme{position:fixed;top:4.5rem;right:.9rem;z-index:5;width:2.8rem;height:2.8rem;padding:0;margin:0;border-radius:50%;background:var(--bg);border:1px solid var(--line);font-size:1.3rem}
+.head{display:flex;align-items:center;gap:.6rem}.head button{margin:0}
+.nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);z-index:6;padding-bottom:env(safe-area-inset-bottom,0)}
+.nav button{flex:1;margin:0;padding:.9rem 0;background:none;color:#6b7682;font-size:.75rem;border-radius:0}.nav button.on{color:var(--fg);font-weight:700;box-shadow:inset 0 3px var(--blue)}
+.drawer{position:fixed;top:0;bottom:0;left:0;width:min(80%,18rem);background:var(--card);z-index:8;overflow:auto;padding:1rem;box-shadow:0 0 0 100vmax #0008}
+.drawer button{display:block;width:100%;text-align:left;background:none;color:var(--fg);margin:0}
+.box{border:1px solid var(--line);border-radius:12px;padding:.8rem;margin:.6rem 0}.big{font-size:2rem;font-weight:700;color:#b3261e}
+</style></head><body><button id="theme" aria-label="Switch light or dark theme"></button>
+<script>
+(()=>{const b=document.getElementById('theme');let t;try{t=localStorage.getItem('theme')}catch(e){}
+const set=v=>{t=v;document.documentElement.dataset.theme=v;b.textContent=v==='dark'?'☀️':'🌙'};
+set(t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+b.onclick=()=>{set(t==='dark'?'light':'dark');try{localStorage.setItem('theme',t)}catch(e){}};})();
+</script>
+<button id="install" style="display:block;width:100%;margin:0 0 .6rem" hidden>📲 Install app</button>
+<script>
+(()=>{const b=document.getElementById('install');let ask;
+const save=v=>{try{v?localStorage.setItem('installed','1'):localStorage.removeItem('installed')}catch(e){}};
+const done=()=>{save(true);b.hidden=true};
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){done();return}
+let had;try{had=localStorage.getItem('installed')}catch(e){}
+b.hidden=!!had;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;save(false);b.hidden=false});
+addEventListener('appinstalled',done);
+b.onclick=async()=>{
+ if(ask){ask.prompt();const c=await ask.userChoice;ask=null;if(c.outcome==='accepted')done();return}
+ alert(/iPhone|iPad|iPod/.test(navigator.userAgent)?'In Safari, tap Share, then "Add to Home Screen".':'Open this site in Chrome, tap the ⋮ menu, then "Install app" or "Add to Home screen". If it is already installed, open it from your home screen.');
+};})();
+</script>
+<main id="app"><div class="spin" role="status" aria-label="Loading"></div></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// PASTE YOUR FIREBASE CONFIG HERE
+const config = { apiKey:"AIzaSyDhI3PNEtLJeEFdZstn6b4EfmbNYRPYTwU", authDomain:"class-quiz-50755.firebaseapp.com", projectId:"class-quiz-50755", appId:"1:1057893090610:web:41d177a0beac1366ba032b" };
+
+firebase.initializeApp(config);
+const auth=firebase.auth(), db=firebase.firestore(), app=document.getElementById('app');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tick, isAdmin=false, newName='';
+const fail=e=>alert(e.message);
+const when=t=>new Date(t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+const SEC={notes:['📚','Lesson notes'],past:['📝','Past questions'],videos:['🎥','Video lessons'],cards:['🗂️','Flashcards']};
+const soon=()=>'<h2>Study corner</h2><div class="grid">'+Object.entries(SEC).map(([k,[i,t]])=>`<button class="tile" data-sec="${k}"><span>${i}</span><b>${t}</b></button>`).join('')+['📅 Study planner','💬 Class discussion'].map(t=>`<div class="tile"><b>${t}</b><small>🚧 Coming soon</small></div>`).join('')+'</div>';
+
+async function section(k){
+ const [icon,name]=SEC[k], isCards=k==='cards';
+ const items=(await db.collection('materials').where('type','==',k).get()).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.subject+a.title).localeCompare(b.subject+b.title));
+ app.innerHTML=bar(k)+`<h1>${icon} ${name}</h1>`+(items.map((m,n)=>`<div class="card">${m.subject?`<small>${esc(m.subject)}</small><br>`:''}<b>${esc(m.title)}</b><br>${isCards?`<button data-study="${n}">Study ${m.cards.length} cards</button>`:`<a href="${esc(m.url)}" target="_blank" rel="noopener">Open</a>`}${isAdmin?` <button data-rm="${m.id}">🗑 Delete</button>`:''}</div>`).join('')||'<p>Nothing here yet.</p>')+
+ (isAdmin?`<h2>Add</h2><input id="subj" placeholder="Subject (optional)"><input id="mt" placeholder="Title">${isCards?'<textarea id="val" rows="8" placeholder="One card per line:&#10;Question | Answer"></textarea>':`<input id="val" placeholder="Paste the ${k==='videos'?'YouTube':'Google Drive'} link">`}<button id="add">Save</button>`:'');
+ wire();
+ app.querySelectorAll('[data-study]').forEach(b=>b.onclick=()=>flip(items[b.dataset.study]));
+ app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(confirm('Delete this item?'))db.collection('materials').doc(b.dataset.rm).delete().then(()=>section(k)).catch(fail)});
+ if(isAdmin)$('add').onclick=()=>{
+  const title=$('mt').value.trim(), val=$('val').value.trim(), item={type:k,subject:$('subj').value.trim(),title};
+  if(isCards)item.cards=val.split('\n').filter(l=>l.includes('|')).map(l=>{const [q,...a]=l.split('|');return {q:q.trim(),a:a.join('|').trim()}});
+  else item.url=val;
+  if(!title||(isCards?!item.cards.length:!val.startsWith('https://')))return alert(isCards?'Add a title and lines like: Question | Answer':'Add a title and a link starting with https://');
+  db.collection('materials').add(item).then(()=>section(k)).catch(fail);
+ };
+}
+
+function flip(set){
+ let queue=[...set.cards], back=false;
+ const show=()=>{
+  const c=queue[0];
+  app.innerHTML=bar()+`<h2>${esc(set.title)}</h2>`+(c?`<p>${queue.length} left</p><button id="card" style="width:100%;min-height:12rem">${esc(back?c.a:c.q)}<br><small>Tap to flip</small></button><button id="knew">✅ I knew it</button><button id="again">🔁 Again</button>`:'<h1>🎉 All done!</h1><button id="redo">Start over</button>');
+  wire();
+  if(!c){$('redo').onclick=()=>flip(set);return}
+  $('card').onclick=()=>{back=!back;show()};
+  $('knew').onclick=()=>{queue.shift();back=false;show()};
+  $('again').onclick=()=>{queue.push(queue.shift());back=false;show()};
+ };
+ show();
+}
+const bar=(on='')=>{
+ const tabs=isAdmin?[['home','Home'],['quizzes','Challenges'],['students','Students'],['rank','Rankings']]:[['home','Home'],['notes','Notes'],['quizzes','Challenges'],['rank','Rankings'],['mine','Results']];
+ const link=(k,t)=>`<button ${SEC[k]?'data-sec':'data-tab'}="${k}">${t}</button>`;
+ const menu=[['home','Home'],...Object.entries(SEC).map(([k,v])=>[k,v[1]]),['quizzes','Challenges'],...(isAdmin?[['new','New challenge'],['students','Students']]:[['mine','My results']]),['rank','Rankings']];
+ return `<div class="head"><button id="burger" aria-label="Menu">≡</button><b>QuizNest</b></div><div class="drawer" id="drawer" hidden><button id="shut">✕ Close</button><h2>${esc(auth.currentUser.displayName||newName||auth.currentUser.email)}</h2>${menu.map(m=>link(...m)).join('')}<button id="logout">Log out</button></div><nav class="nav">${tabs.map(([k,t])=>`<button ${SEC[k]?'data-sec':'data-tab'}="${k}" class="${k===on?'on':''}">${t}</button>`).join('')}</nav>`};
+const wire=()=>{
+ clearInterval(tick); scrollTo(0,0);
+ app.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>section(b.dataset.sec).catch(fail));
+ $('logout').onclick=()=>auth.signOut();
+ $('burger').onclick=()=>$('drawer').hidden=false; $('shut').onclick=()=>$('drawer').hidden=true;
+ app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+  const go={home,quizzes:challenges,new:create,students,rank:rankings,mine}[b.dataset.tab];
+  Promise.resolve(go()).catch(fail);
+ });
+};
+const QUOTES=['Small steps every day lead to big results.','Practise today, be confident on exam day.','A mistake you correct is a lesson you keep.','Start before you feel ready.','Consistency beats last-minute cramming.','Ask the question. Someone else is wondering too.','Revise a little, remember a lot.'];
+async function home(){
+ const get=async t=>(await db.collection('materials').where('type','==',t).get()).docs.map(x=>x.data());
+ const [note,sets,qs,sc]=await Promise.all([get('announce'),get('cards'),db.collection('quizzes').get(),allScores()]);
+ const now=Date.now(), day=Math.floor((now+36e5)/864e5), prac=new Date(2027,4,4), writ=new Date(2027,5,1), next=now<prac?prac:writ;
+ const cards=sets.flatMap(x=>x.cards||[]), c=cards[Math.floor(now/36e5)%(cards.length||1)];
+ const openNow=qs.docs.filter(d=>{const q=d.data();return !(q.opens>now)&&!(q.closes&&q.closes<now)});
+ const tot={}; sc.forEach(r=>tot[r.uid]=(tot[r.uid]||0)+r.score);
+ const uid=auth.currentUser.uid, rank=1+Object.values(tot).filter(v=>v>tot[uid]).length;
+ app.innerHTML=bar('home')+`<h1>Hello, ${esc(auth.currentUser.displayName||newName||'there')}</h1>`+
+ (note[0]?`<div class="box">📢 ${esc(note[0].title)}</div>`:'')+
+ (isAdmin?'<input id="ann" placeholder="Announcement (leave empty to remove)"><button id="post">Post announcement</button>':'')+
+ `<div class="box">GCE ${now<prac?'practicals':'written papers'} in<div class="big">${Math.max(0,Math.ceil((next-now)/864e5))} days</div><small>Written papers: 1 June 2027</small></div>`+
+ openNow.map(d=>`<div class="box"><b>${esc(d.data().title)}</b><br><button data-tab="quizzes">Open challenges</button></div>`).join('')+
+ (c?`<button id="fc" class="box" style="width:100%;background:var(--bg);color:var(--fg)">🗂️ Flashcard of the hour<br><b>${esc(c.q)}</b><br><small>Tap to reveal</small></button>`:'')+
+ `<div class="box">💡 <i>${QUOTES[day%QUOTES.length]}</i></div>`+
+ (!isAdmin&&uid in tot?`<div class="box">Your total: <b>${tot[uid]}</b> · Rank <b>#${rank}</b></div>`:'')+soon();
+ wire();
+ if(c)$('fc').onclick=()=>{$('fc').querySelector('small').textContent=c.a};
+ if(isAdmin)$('post').onclick=()=>{const t=$('ann').value.trim(), r=db.collection('materials').doc('announce');(t?r.set({type:'announce',subject:'',title:t}):r.delete()).then(home).catch(fail)};
+}
+const left=t=>{const m=Math.max(0,Math.floor((t-Date.now())/1000));return `${Math.floor(m/86400)}d ${Math.floor(m/3600)%24}h ${Math.floor(m/60)%60}m ${m%60}s`};
+const status=q=>q.opens>Date.now()?'⏳ Opens in '+left(q.opens):q.closes?(q.closes>Date.now()?'⏱ Closes in '+left(q.closes):'🔒 Closed'):'Always open';
+const allScores=async()=>(await db.collection('scores').get()).docs.map(x=>x.data());
+const list=rows=>rows.map((r,i)=>`<div class="card">${['🥇','🥈','🥉'][i]||i+1+'.'} <b>${esc(r.name)}</b> — ${r.score} / ${r.total}</div>`).join('')||'<p>No scores yet.</p>';
+const best=rows=>rows.sort((a,b)=>b.score-a.score);
+
+async function rankings(){
+ const rows=await allScores(), all={}, by={};
+ rows.forEach(r=>{const a=all[r.uid]||(all[r.uid]={name:r.name,score:0,total:0});a.score+=r.score;a.total+=r.total;(by[r.quiz]||(by[r.quiz]=[])).push(r)});
+ app.innerHTML=bar('rank')+'<h1>🏆 Overall ranking</h1>'+list(best(Object.values(all)))+Object.values(by).map(q=>`<h2>${esc(q[0].title)}</h2>`+list(best(q))).join('');
+ wire();
+}
+
+async function mine(){
+ const rows=(await db.collection('scores').where('uid','==',auth.currentUser.uid).get()).docs.map(x=>x.data());
+ app.innerHTML=bar('mine')+'<h1>📈 My results</h1>'+(rows.map(r=>`<div class="card"><b>${esc(r.title)}</b><br>${r.score} / ${r.total} (${Math.round(100*r.score/r.total)}%)<br><button data-rev="${r.quiz}">View corrections</button></div>`).join('')||'<p>No results yet.</p>');
+ wire();
+ app.querySelectorAll('[data-rev]').forEach(b=>b.onclick=async()=>{
+  try{const d=await db.collection('quizzes').doc(b.dataset.rev).get(); if(!d.exists)return alert('This challenge has been deleted.'); await open(d)}catch(e){fail(e)}
+ });
+}
+
+
+function login(){
+ app.innerHTML=`<h1>🎓 QuizNest</h1><div class="tabs"><button id="tin">Log in</button><button id="tup" class="off">Sign up</button></div><input id="name" placeholder="Full name" hidden>
+ <input id="email" type="email" placeholder="Email"><input id="pass" type="password" placeholder="Password (6+ characters)">
+ <button id="in">Log in</button><button id="up" hidden>Create account</button>`;
+ const tab=n=>{$('name').hidden=$('up').hidden=!n;$('in').hidden=n;$('tup').className=n?'':'off';$('tin').className=n?'off':''};
+ $('tin').onclick=()=>tab(false);$('tup').onclick=()=>tab(true);
+ $('in').onclick=()=>auth.signInWithEmailAndPassword($('email').value,$('pass').value).catch(fail);
+ $('up').onclick=()=>{
+  newName=$('name').value.trim();
+  if(!newName)return alert('Enter your full name.');
+  auth.createUserWithEmailAndPassword($('email').value,$('pass').value).then(c=>c.user.updateProfile({displayName:newName}).then(()=>c.user.sendEmailVerification())).catch(fail);
+ };
+}
+
+async function challenges(){
+ clearInterval(tick);
+ const list=await db.collection('quizzes').get();
+ app.innerHTML=bar('quizzes')+`<h1>${'Challenges'}</h1>`+(isAdmin?'<button data-tab="new">➕ New challenge</button>':'')+
+ list.docs.map(d=>`<div class="card"><b>${esc(d.data().title)}</b> (${d.data().mins} min)<br><small data-q="${d.id}">${status(d.data())}</small><br>${d.data().opens?'<small>Opens: '+when(d.data().opens)+'</small><br>':''}${d.data().closes?'<small>Closes: '+when(d.data().closes)+'</small><br>':''}<button data-id="${d.id}">${isAdmin?'View results':d.data().closes&&d.data().closes<Date.now()?'View corrections':'Open'}</button>${isAdmin?`<button data-del="${d.id}">🗑 Delete</button>`:''}</div>`).join('');
+ wire();
+ tick=setInterval(()=>app.querySelectorAll('small[data-q]').forEach(e=>e.textContent=status(list.docs.find(d=>d.id===e.dataset.q).data())),1000);
+ if(isAdmin)for(const d of list.docs){const k=db.collection('keys').doc(d.id), v=(await k.get()).data(); if(v&&!v.m)await k.update({m:Object.assign({},v.a)})}
+ app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+  if(!confirm('Delete this challenge and all its results? This cannot be undone.'))return;
+  const id=b.dataset.del;
+  try{
+   const at=await db.collection('attempts').where('quiz','==',id).get();
+   for(const x of at.docs)await x.ref.delete();
+   for(const x of (await db.collection('scores').where('quiz','==',id).get()).docs)await x.ref.delete();
+   await db.collection('keys').doc(id).delete();
+   await db.collection('quizzes').doc(id).delete();
+   await challenges();
+  }catch(e){fail(e)}
+ });
+ app.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{
+  const d=list.docs.find(x=>x.id===b.dataset.id);
+  (isAdmin?results(d):open(d)).catch(fail);
+ });
+}
+
+function create(){
+ app.innerHTML=bar('new')+`<h1>New challenge</h1><input id="title" placeholder="Title"><input id="mins" type="number" min="1" placeholder="Minutes">
+ <label>Opens (optional)<input id="opens" type="datetime-local"></label><label>Closes (optional)<input id="closes" type="datetime-local"></label>
+ <p>One blank line between questions. Put * before the correct option. Start the explanation line with =</p>
+ <textarea id="text" rows="12" placeholder="What is 2 + 2?&#10;3&#10;*4&#10;5&#10;=Two plus two makes four."></textarea><button id="saveq">Save challenge</button>`;
+ wire();
+ $('saveq').onclick=async()=>{
+  const title=$('title').value.trim(), mins=parseInt($('mins').value,10);
+  const blocks=$('text').value.trim().split(/\n\s*\n/).map(b=>b.split('\n').map(s=>s.trim()).filter(Boolean));
+  const why=blocks.map(b=>b.filter(l=>l[0]==='=').map(l=>l.slice(1).trim()).join(' '));
+  blocks.forEach((b,i)=>blocks[i]=b.filter(l=>l[0]!=='='));
+  const bad=blocks.findIndex(b=>b.length<3||b.slice(1).filter(o=>o[0]==='*').length!==1);
+  if(!title||!(mins>0))return alert('Add a title and time.');
+  if(bad>=0)return alert(`Check question ${bad+1}: it needs 2+ options and one *.`);
+  const opens=$('opens').value?new Date($('opens').value).getTime():0, closes=$('closes').value?new Date($('closes').value).getTime():0;
+  if(closes&&closes<=Math.max(opens,Date.now()))return alert('The closing time must be in the future and after the opening time.');
+  const ref=db.collection('quizzes').doc(), batch=db.batch();
+  batch.set(ref,{title,mins,opens,closes,qs:blocks.map(b=>({q:b[0],o:b.slice(1).map(o=>o.replace(/^\*/,''))}))});
+  batch.set(db.collection('keys').doc(ref.id),{a:blocks.map(b=>b.slice(1).findIndex(o=>o[0]==='*')),m:Object.assign({},blocks.map(b=>b.slice(1).findIndex(o=>o[0]==='*'))),e:why});
+  await batch.commit().then(challenges).catch(fail);
+ };
+}
+
+const mark=(ans,key)=>key.filter((a,i)=>ans[i]===a).length;
+
+async function students(){
+ const people=(await db.collection('students').get()).docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>a.name.localeCompare(b.name));
+ const tries=(await db.collection('attempts').get()).docs.map(x=>x.data()), sc=await allScores();
+ app.innerHTML=bar('students')+`<h1>Students (${people.length})</h1>`+(people.map((r,i)=>{const n=tries.filter(t=>t.uid===r.id).length;return `<div class="card">${i+1}. <b>${esc(r.name)}</b><br><small>${esc(r.email)}</small><br>${n?'Challenges taken: '+n:'No challenge taken yet'}${sc.filter(x=>x.uid===r.id).map(x=>`<br><small>${esc(x.title)}: ${x.score}/${x.total}</small>`).join('')}</div>`}).join('')||'<p>No students yet.</p>');
+ wire();
+}
+
+async function results(d){
+ const key=(await db.collection('keys').doc(d.id).get()).data().a;
+ const rows=(await db.collection('attempts').where('quiz','==',d.id).get()).docs.map(x=>x.data());
+ app.innerHTML=bar()+`<h1>${esc(d.data().title)}</h1>`+(rows.length?rows.map(r=>`<div class="card">${esc(r.name)}: <b>${mark(r.ans,key)} / ${key.length}</b>${r.done?'':' (not submitted)'}</div>`).join(''):'<p>No attempts yet.</p>');
+ wire();
+}
+
+async function open(d){
+ const quiz=d.data(), uid=auth.currentUser.uid, ref=db.collection('attempts').doc(d.id+'_'+uid);
+ let snap=await ref.get();
+ if(!snap.exists){
+  if(quiz.opens&&Date.now()<quiz.opens)return alert('This challenge opens on '+when(quiz.opens));
+  if(quiz.closes&&Date.now()>quiz.closes)return alert('This challenge is closed.');
+  if(!confirm(`You have ${quiz.mins} minutes and one attempt. Start now?`))return;
+  await ref.set({quiz:d.id,uid,name:auth.currentUser.displayName||newName||auth.currentUser.email,start:firebase.firestore.FieldValue.serverTimestamp(),done:false,ans:{}});
+  snap=await ref.get();
+ }
+ const at=snap.data(), end=Math.min(at.start.toMillis()+quiz.mins*60000, quiz.closes||Infinity), ans=at.ans;
+ let sent=false;
+ const finish=async()=>{
+  if(sent)return; sent=true; clearInterval(tick);
+  await ref.update({done:true}).catch(e=>{if(Date.now()<end)throw e});
+  await score();
+ };
+ const score=async()=>{
+  const k=(await db.collection('keys').doc(d.id).get()).data(), key=k.a;
+  const mineNow=(await ref.get()).data(), final=mineNow.ans, n=mark(final,key);
+  if(k.m&&!isAdmin)await db.collection('scores').doc(d.id+'_'+uid).set({quiz:d.id,uid,name:mineNow.name,title:quiz.title,score:n,total:key.length}).catch(()=>{});
+  if(!isAdmin&&quiz.closes&&Date.now()<quiz.closes){app.innerHTML=bar('quizzes')+`<h1>${n} / ${key.length} correct</h1><p>${esc(quiz.title)}</p><div class="box">🔒 Corrections open on ${when(quiz.closes)}.</div>`;return wire()}
+  app.innerHTML=bar()+`<h1>${n} / ${key.length} correct</h1><p>${esc(quiz.title)}</p>`+(n<key.length?'<button id="only">Show failed only</button>':'')+quiz.qs.map((x,i)=>`<div class="card" data-ok="${final[i]===key[i]?1:0}"><b>${i+1}. ${esc(x.q)}</b><br>${final[i]===key[i]?'✅':'❌'} Your answer: ${final[i]===undefined?'none':esc(x.o[final[i]])}<br>Correct answer: <b>${esc(x.o[key[i]])}</b>${k.e&&k.e[i]?'<br>💡 '+esc(k.e[i]):''}</div>`).join(''); wire(); scrollTo(0,0);
+  const only=$('only'); if(only){let on=false; only.onclick=()=>{on=!on; app.querySelectorAll('[data-ok="1"]').forEach(c=>c.hidden=on); only.textContent=on?'Show all questions':'Show failed only'}}
+ };
+ if(at.done)return score();
+ if(Date.now()>=end)return finish();
+ app.innerHTML=`<div id="timer"></div><h1>${esc(quiz.title)}</h1>`+quiz.qs.map((x,i)=>`<div class="card"><b>${i+1}. ${esc(x.q)}</b>${x.o.map((o,j)=>`<label><input type="radio" name="q${i}" data-q="${i}" value="${j}" ${ans[i]===j?'checked':''}> ${esc(o)}</label>`).join('')}</div>`).join('')+'<button id="send">Submit</button>';
+ app.querySelectorAll('[data-q]').forEach(r=>r.onchange=()=>{
+  ans[r.dataset.q]=+r.value;
+  ref.update({ans}).catch(()=>alert('That answer was not saved. Check your connection or the time.'));
+ });
+ $('send').onclick=()=>finish().catch(e=>{sent=false;fail(e)});
+ const clock=()=>{
+  const s=Math.ceil((end-Date.now())/1000);
+  if(s<=0)return finish().catch(fail);
+  $('timer').textContent=`Time left ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+ };
+ tick=setInterval(clock,500); clock();
+}
+
+auth.onAuthStateChanged(async u=>{
+ clearInterval(tick);
+ if(!u)return login();
+ try{isAdmin=(await db.collection('admins').doc(u.uid).get()).exists}catch(e){isAdmin=false}
+ if(!isAdmin)db.collection('students').doc(u.uid).set({name:u.displayName||newName||u.email,email:u.email}).catch(()=>{});
+ home().catch(fail);
+});
+</script></body></html>
