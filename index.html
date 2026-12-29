@@ -60,6 +60,9 @@ main:has(.spin){background:none}
 .nav button{font-size:.7rem;padding:.45rem 0}.nav span{display:block;font-size:1.2rem;line-height:1.5}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}.stat{border:1px solid var(--line);border-radius:12px;padding:.6rem;text-align:center;font-size:.8rem}.stat b{display:block;font-size:1.5rem;color:var(--blue)}
 .past{display:flex;align-items:center;gap:.6rem}.past div{flex:1;min-width:0}.past button{margin:0;padding:.4rem .7rem;font-size:.8rem}
+.auth{max-width:420px;margin:1.5rem auto;text-align:center}.auth .logo{font-size:3.5rem}.auth .card{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem}
+.pw{position:relative}.pw button{position:absolute;right:.3rem;top:.45rem;margin:0;padding:.4rem .6rem;background:none;color:var(--blue)}.auth select{width:100%;font:inherit;padding:.75rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.auth .go{width:100%}.auth .go:disabled{opacity:.6}.auth .link{background:none;color:var(--blue);padding:.4rem 0}#msg{color:#d93a30;min-height:1.2em;margin:.3rem 0}
 </style></head><body><button id="theme" aria-label="Switch light or dark theme"></button>
 <script>
 (()=>{const b=document.getElementById('theme');let t;try{t=localStorage.getItem('theme')}catch(e){}
@@ -96,7 +99,7 @@ firebase.initializeApp(config);
 const auth=firebase.auth(), db=firebase.firestore(), app=document.getElementById('app');
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let tick, isAdmin=false, newName='', pages=[];
+let tick, isAdmin=false, newName='', newLevel='', pages=[];
 const at=(key,fn)=>{const top=pages[pages.length-1];
  if(top&&(top.key===key||top.key.startsWith('take'))){pages[pages.length-1]={key,fn};return}
  pages.push({key,fn}); if(pages.length>1)history.pushState(1,'');
@@ -273,18 +276,27 @@ async function mine(){
  });
 }
 
+const why=e=>({'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'Wrong email or password.','auth/invalid-login-credentials':'Wrong email or password.','auth/invalid-email':'Enter a valid email address.','auth/email-already-in-use':'This email already has an account. Log in instead.','auth/weak-password':'Use at least 6 characters for your password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No connection. Check your data or VPN.'}[e.code]||'Something went wrong. Please try again.');
 function login(){
- app.innerHTML=`<h1>🎓 QuizNest</h1><div class="tabs"><button id="tin">Log in</button><button id="tup" class="off">Sign up</button></div><input id="name" placeholder="Full name" hidden>
- <input id="email" type="email" placeholder="Email"><input id="pass" type="password" placeholder="Password (6+ characters)">
- <button id="in">Log in</button><button id="up" hidden>Create account</button>`;
- const tab=n=>{$('name').hidden=$('up').hidden=!n;$('in').hidden=n;$('tup').className=n?'':'off';$('tin').className=n?'off':''};
+ const field=(id,ph,auto)=>`<div class="pw"><input id="${id}" type="password" placeholder="${ph}" autocomplete="${auto}" style="padding-right:4.5rem"><button type="button" data-show="${id}">Show</button></div>`;
+ app.innerHTML=`<div class="auth"><div class="logo">🎓</div><h1 style="margin:0">QuizNest</h1><p>Learn, practise and pass your GCE.</p><div class="card"><div class="tabs"><button id="tin">Log in</button><button id="tup" class="off">Sign up</button></div>
+ <div class="su" hidden><input id="name" placeholder="Full name" autocomplete="name"><select id="level" aria-label="Level"><option value="">Choose your level</option><option>O Level</option><option>A Level</option></select></div>
+ <input id="email" type="email" placeholder="Email" autocomplete="email">${field('pass','Password (6+ characters)','current-password')}<div class="su" hidden>${field('pass2','Confirm password','new-password')}</div>
+ <p id="msg" role="alert"></p><button class="go" id="in">Log in</button><button class="go" id="up" hidden>Create account</button><button class="link" id="forgot">Forgot password?</button></div></div>`;
+ const say=t=>$('msg').textContent=t, val=id=>$(id).value.trim();
+ const tab=n=>{app.querySelectorAll('.su').forEach(x=>x.hidden=!n);$('up').hidden=!n;$('in').hidden=$('forgot').hidden=n;$('tup').className=n?'':'off';$('tin').className=n?'off':'';say('')};
+ const busy=(b,label,job)=>{const old=b.textContent;b.disabled=true;b.textContent=label;say('');job().catch(e=>say(why(e))).finally(()=>{b.disabled=false;b.textContent=old})};
  $('tin').onclick=()=>tab(false);$('tup').onclick=()=>tab(true);
- $('in').onclick=()=>auth.signInWithEmailAndPassword($('email').value,$('pass').value).catch(fail);
+ app.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{const i=$(b.dataset.show), hide=i.type==='password';i.type=hide?'text':'password';b.textContent=hide?'Hide':'Show'});
+ $('in').onclick=()=>{if(!val('email')||!$('pass').value)return say('Enter your email and password.');newLevel=''; busy($('in'),'Logging in…',()=>auth.signInWithEmailAndPassword(val('email'),$('pass').value))};
  $('up').onclick=()=>{
-  newName=$('name').value.trim();
-  if(!newName)return alert('Enter your full name.');
-  auth.createUserWithEmailAndPassword($('email').value,$('pass').value).then(c=>c.user.updateProfile({displayName:newName}).then(()=>c.user.sendEmailVerification())).catch(fail);
+  if(!val('name'))return say('Enter your full name.');
+  if(!val('level'))return say('Choose your level.');
+  if($('pass').value!==$('pass2').value)return say('The two passwords do not match.');
+  newName=val('name'); newLevel=val('level');
+  busy($('up'),'Creating account…',()=>auth.createUserWithEmailAndPassword(val('email'),$('pass').value).then(c=>c.user.updateProfile({displayName:newName}).then(()=>c.user.sendEmailVerification())));
  };
+ $('forgot').onclick=()=>{if(!val('email'))return say('Type your email above, then tap Forgot password.');busy($('forgot'),'Sending…',()=>auth.sendPasswordResetEmail(val('email')).then(()=>alert('If that email has an account, a reset link is on its way. Check spam too.')))};
 }
 
 async function challenges(){
@@ -350,7 +362,7 @@ async function students(){
  const people=(await db.collection('students').get()).docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>a.name.localeCompare(b.name));
  const tries=(await db.collection('attempts').get()).docs.map(x=>x.data()), sc=await allScores();
  at('students',students);
- app.innerHTML=bar('students')+`<h1>Students (${people.length})</h1>`+(people.map((r,i)=>{const n=tries.filter(t=>t.uid===r.id).length;return `<div class="card">${i+1}. <b>${esc(r.name)}</b><br><small>${esc(r.email)}</small><br>${n?'Challenges taken: '+n:'No challenge taken yet'}${sc.filter(x=>x.uid===r.id).map(x=>`<br><small>${esc(x.title)}: ${x.score}/${x.total}</small>`).join('')}</div>`}).join('')||'<p>No students yet.</p>');
+ app.innerHTML=bar('students')+`<h1>Students (${people.length})</h1>`+(people.map((r,i)=>{const n=tries.filter(t=>t.uid===r.id).length;return `<div class="card">${i+1}. <b>${esc(r.name)}</b><br><small>${esc(r.email)}${r.level?' · '+esc(r.level):''}</small><br>${n?'Challenges taken: '+n:'No challenge taken yet'}${sc.filter(x=>x.uid===r.id).map(x=>`<br><small>${esc(x.title)}: ${x.score}/${x.total}</small>`).join('')}</div>`}).join('')||'<p>No students yet.</p>');
  wire();
 }
 
@@ -436,7 +448,8 @@ auth.onAuthStateChanged(async u=>{
  clearInterval(tick); pages=[];
  if(!u)return login();
  try{isAdmin=(await db.collection('admins').doc(u.uid).get()).exists}catch(e){isAdmin=false}
- if(!isAdmin)db.collection('students').doc(u.uid).set({name:u.displayName||newName||u.email,email:u.email}).catch(()=>{});
+ if(!isAdmin)db.collection('students').doc(u.uid).set({name:u.displayName||newName||u.email,email:u.email,...(newLevel?{level:newLevel}:{})},{merge:true}).catch(()=>{});
+ newLevel='';
  try{(await db.collection('avatars').get()).forEach(x=>hues[x.id]=x.data().hue)}catch(e){}
  home().catch(fail);
 });
