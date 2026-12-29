@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizNest</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#35536f">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--fg:#111;--line:#dadce0;--blue:#35536f;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0e1621;--card:#17212b;--fg:#f5f5f5;--line:#2b3947;color-scheme:dark}
+body{font:16px/1.45 Inter,Roboto,system-ui,sans-serif;max-width:36rem;margin:auto;padding:.75rem .75rem 5.5rem;color:var(--fg);background:var(--bg);box-sizing:border-box}
+main{background:var(--card);border-radius:14px;padding:1rem}
+h1{font-size:1.4rem;margin:.6rem 0}
+input,textarea,button{font:inherit;padding:.75rem;margin:.3rem 0;box-sizing:border-box;border-radius:10px}
+input,textarea{border:1px solid var(--line);background:var(--card);color:var(--fg)}
+input:focus,textarea:focus{outline:2px solid var(--blue)}
+input:not([type=radio]),textarea{width:100%}
+input[type=radio]{accent-color:var(--blue)}
+button{border:0;background:var(--blue);color:#fff;font-weight:500;cursor:pointer;margin-right:.3rem}
+button:active{opacity:.75}
+#home,#logout{background:none;color:var(--blue)}
+#send,#saveq,#in,#up{width:100%}
+.tabs{display:flex;font-size:.85rem;border-bottom:1px solid var(--line);margin:.5rem 0}
+.tabs button{flex:1;margin:0;background:none;color:var(--blue);border-radius:0;border-bottom:3px solid var(--blue)}
+.tabs button.off{color:#8a96a3;border-color:transparent}
+.card{border-bottom:1px solid var(--line);padding:.8rem 0}
+label{display:block;padding:.6rem;border-radius:10px}
+#timer{position:sticky;top:0;background:var(--blue);color:#fff;border-radius:10px;padding:.6rem;text-align:center}
+h2{font-size:1.1rem;margin:1.2rem 0 .5rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.tile{background:var(--bg);border-radius:12px;padding:.8rem;display:flex;flex-direction:column;gap:.2rem}
+.tile{border:0;margin:0;color:var(--fg);align-items:flex-start;text-align:left}
+.tile span{font-size:1.8rem}.tile small{color:#8a96a3}
+.spin{width:56px;height:56px;border-radius:50%;border:6px solid var(--line);border-top-color:var(--blue);animation:turn .8s linear infinite;position:fixed;top:calc(50% - 28px);left:calc(50% - 28px)}
+@keyframes turn{to{transform:rotate(360deg)}}
+main:has(.spin){background:none}
+#theme{position:fixed;top:4.5rem;right:.9rem;z-index:5;width:2.8rem;height:2.8rem;padding:0;margin:0;border-radius:50%;background:var(--bg);border:1px solid var(--line);font-size:1.3rem}
+.head{display:flex;align-items:center;gap:.6rem}.head button{margin:0}
+.nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);z-index:6;padding-bottom:env(safe-area-inset-bottom,0)}
+.nav button{flex:1;margin:0;padding:.45rem 0;background:none;color:#6b7682;font-size:.7rem;border-radius:12px;transition:background .15s;-webkit-tap-highlight-color:transparent}
+.nav button.on{color:var(--fg);font-weight:700;background:#35536f22}
+.nav button span{display:block;font-size:1.2rem;line-height:1.5}
+.drawer{position:fixed;top:0;bottom:0;left:0;width:min(80%,18rem);background:var(--card);z-index:9;overflow:auto;padding:0 0 1rem;transform:translateX(-100%);transition:transform .25s ease;box-shadow:2px 0 12px #0004}
+.drawer.open{transform:translateX(0)}
+.overlay{position:fixed;inset:0;background:#0006;z-index:8;opacity:0;pointer-events:none;transition:opacity .25s}
+.overlay.on{opacity:1;pointer-events:auto}
+.drawer button{display:block;width:100%;text-align:left;background:none;color:var(--fg);margin:0}
+.box{border:1px solid var(--line);border-radius:12px;padding:.8rem;margin:.6rem 0}.big{font-size:2rem;font-weight:700;color:#b3261e}
+#theme{display:none}#install{font-size:.85rem;padding:.4rem}#burger{padding:.3rem .8rem}
+.row{display:flex;align-items:center;gap:.6rem;margin:.4rem 0;flex-wrap:wrap}.row>.grow{flex:1;min-width:0}
+.ring{width:4.2rem;height:4.2rem;border-radius:50%;display:grid;place-items:center;flex:none;background:conic-gradient(#2a7047 calc(var(--p)*1%),var(--line) 0)}.ring b{width:3.5rem;height:3.5rem;border-radius:50%;background:var(--card);display:grid;place-items:center}
+.av{width:2.2rem;height:2.2rem;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+.pill{background:var(--blue);color:#fff;border-radius:2rem;padding:.3rem .8rem}
+.green{background:#2a7047}.red{background:#b3261e}.me{background:#35536f26}
+.qbar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:.3rem;justify-content:space-between;background:var(--card);padding:.5rem;border-top:1px solid var(--line)}.qbar button,.qbar select{margin:0;padding:.6rem .8rem}
+.opt{border:2px solid var(--line);margin:.5rem 0}.opt.sel{border-color:var(--blue);background:#35536f26}
+#calc{position:fixed;bottom:4.5rem;left:.75rem;right:.75rem;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.5rem;grid-template-columns:repeat(4,1fr);gap:.3rem;display:grid}#calc[hidden]{display:none}#calc input{grid-column:1/-1}#calc button{margin:0}
+.drawer{padding:0 0 1rem}.drawer .who{background:linear-gradient(135deg,#35536f,#5a4fa8);color:#fff;padding:1.6rem 1rem 1rem}.who .av{width:3.4rem;height:3.4rem;font-size:1.4rem;border:3px solid #fff}
+.drawer h3{font-size:.75rem;color:#8a96a3;margin:.5rem 0 0;padding:.5rem 1.4rem 0;border-top:1px solid var(--line)}
+.drawer .item{width:auto;min-width:85%;margin:0 .7rem;border-radius:2rem;padding:.6rem 1rem}.drawer .item.on{background:#35536f33;font-weight:700}
+.drawer #logout{color:#d93a30;font-weight:700;padding-left:1.7rem}.drawer #shut{width:auto;color:#fff;padding:0;float:right}
+.clk{animation:ring 1s ease-in-out infinite;flex:none}@keyframes ring{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}@media(prefers-reduced-motion:reduce){.clk{animation:none}}
+.wide{display:flex;width:100%;gap:.8rem;align-items:center;text-align:left;background:var(--card);color:var(--fg);border:1px solid var(--line);margin:.4rem 0}.wide small{display:block;color:#8a96a3}
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Poppins:wght@600;700&display=swap">
+<style>h1,h2,h3,.head b,.stat b,#timer,.big{font-family:Poppins,Inter,sans-serif}
+#ibar{display:flex;justify-content:flex-end;align-items:center;gap:.3rem;margin:0 0 .4rem}#ibar[hidden]{display:none}#ibar button{margin:0;width:auto;font-size:.8rem;padding:.35rem .7rem}#ibar #nope{background:none;color:var(--fg)}
+/* nav already styled above */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}.stat{border:1px solid var(--line);border-radius:12px;padding:.6rem;text-align:center;font-size:.8rem}.stat b{display:block;font-size:1.5rem;color:var(--blue)}
+.past{display:flex;align-items:center;gap:.6rem}.past div{flex:1;min-width:0}.past button{margin:0;padding:.4rem .7rem;font-size:.8rem}
+.auth{max-width:420px;margin:1.5rem auto;text-align:center}.auth .logo{font-size:3.5rem}.auth .card{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem}
+.pw{position:relative}.pw button{position:absolute;right:.3rem;top:.45rem;margin:0;padding:.4rem .6rem;background:none;color:var(--blue)}.auth select{width:100%;font:inherit;padding:.75rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.auth .go{width:100%}.auth .go:disabled{opacity:.6}.auth .link{background:none;color:var(--blue);padding:.4rem 0}#msg{color:#d93a30;min-height:1.2em;margin:.3rem 0}
+#qbox{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.mark{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:.1;font-weight:700;font-size:1.1rem;line-height:4;transform:rotate(-12deg);word-spacing:1rem}
+</style></head><body><button id="theme" aria-label="Switch light or dark theme"></button>
+<script>
+(()=>{const b=document.getElementById('theme');let t;try{t=localStorage.getItem('theme')}catch(e){}
+const set=v=>{t=v;document.documentElement.dataset.theme=v;b.textContent=v==='dark'?'☀️':'🌙'};
+set(t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+b.onclick=()=>{set(t==='dark'?'light':'dark');try{localStorage.setItem('theme',t)}catch(e){}};})();
+</script>
+<div id="ibar" hidden><button id="install">📲 Install app</button><button id="nope" aria-label="Hide install button">✕</button></div>
+<script>
+(()=>{const b=document.getElementById('install'),w=document.getElementById('ibar');let ask,off;
+try{off=!!localStorage.getItem('noinstall')}catch(e){}
+document.getElementById('nope').onclick=()=>{off=true;w.hidden=true;try{localStorage.setItem('noinstall','1')}catch(e){}};
+const save=v=>{try{v?localStorage.setItem('installed','1'):localStorage.removeItem('installed')}catch(e){}};
+const done=()=>{save(true);w.hidden=true};
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){done();return}
+let had;try{had=localStorage.getItem('installed')}catch(e){}
+w.hidden=off||!!had;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;save(false);w.hidden=off});
+addEventListener('appinstalled',done);
+b.onclick=async()=>{
+ if(ask){ask.prompt();const c=await ask.userChoice;ask=null;if(c.outcome==='accepted')done();return}
+ showMsg(/iPhone|iPad|iPod/.test(navigator.userAgent)?'In Safari, tap Share, then "Add to Home Screen".':'Open this site in Chrome, tap the ⋮ menu, then "Install app" or "Add to Home screen". If it is already installed, open it from your home screen.');
+};})();
+</script>
+<main id="app"><div class="spin" role="status" aria-label="Loading"></div></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// PASTE YOUR FIREBASE CONFIG HERE
+const config = { apiKey:"AIzaSyDhI3PNEtLJeEFdZstn6b4EfmbNYRPYTwU", authDomain:"class-quiz-50755.firebaseapp.com", projectId:"class-quiz-50755", appId:"1:1057893090610:web:41d177a0beac1366ba032b" };
+
+firebase.initializeApp(config);
+const auth=firebase.auth(), db=firebase.firestore(), app=document.getElementById('app');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tick, isAdmin=false, newName='', newLevel='', pages=[];
+const at=(key,fn)=>{const top=pages[pages.length-1];
+ if(top&&(top.key===key||top.key.startsWith('take'))){pages[pages.length-1]={key,fn};return}
+ pages.push({key,fn}); if(pages.length>1)history.pushState(1,'');
+};
+addEventListener('popstate',()=>{
+ const dr=document.getElementById('drawer'), ca=document.getElementById('calc'), stay=()=>history.pushState(1,'');
+ if(dr&&dr.classList.contains('open')){dr.classList.remove('open'); document.getElementById('overlay')?.classList.remove('on'); return stay()}
+ if(ca&&!ca.hidden){ca.hidden=true;return stay()}
+ const top=pages[pages.length-1];
+ if(top&&top.key.startsWith('take')&&!confirm('Leave this challenge? The timer keeps running.'))return stay();
+ if(pages.length<2)return;
+ pages.pop(); clearInterval(tick); Promise.resolve(pages[pages.length-1].fn()).catch(e=>showMsg(e.message));
+});
+const today=(d=new Date())=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+const getProg=async()=>{try{return (await db.collection('progress').doc(auth.currentUser.uid).get()).data()||{}}catch(e){return {}}};
+const learn=(k,m)=>{if(isAdmin)return;const x={days:{[today()]:true}};if(m)x.last={k,title:m.title,subject:m.subject||'General'};db.collection('progress').doc(auth.currentUser.uid).set(x,{merge:true}).catch(()=>{})};
+const streak=days=>{const d=new Date();if(!days[today(d)])d.setDate(d.getDate()-1);let n=0;while(days[today(d)]){n++;d.setDate(d.getDate()-1)}return n};
+/* custom message banner instead of browser alert */
+const showMsg=(text,type='error')=>{
+  let box=document.getElementById('msgbox');
+  if(!box){
+    box=document.createElement('div');
+    box.id='msgbox';
+    box.style.cssText='position:fixed;top:1rem;left:50%;transform:translateX(-50%);z-index:20;max-width:90%;padding:.8rem 1.2rem;border-radius:12px;background:#b3261e;color:#fff;font-weight:500;box-shadow:0 4px 12px #0004;text-align:center';
+    document.body.appendChild(box);
+  }
+  box.textContent=text;
+  box.style.background=type==='error'?'#b3261e':'#2a7047';
+  box.hidden=false;
+  clearTimeout(box._t);
+  box._t=setTimeout(()=>box.hidden=true,3500);
+};
+const fail=e=>showMsg(e.message||'Something went wrong');
+const when=t=>new Date(t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+const SUBJECTS = {
+  'O Level': ['Computer Science'],
+  'A Level': ['Computer Science', 'ICT', 'Industrial Informatics']
+};
+const ALL = 'All';
+const SUB={notes:'Simple notes for every topic',past:'Practise with GCE papers',videos:'Short, clear lessons',cards:'Memorise key terms'};
+const soon=()=>`<button class="wide" data-tab="discuss"><span style="font-size:1.8rem">💬</span><div><b>Class discussion</b><small>Ask and reply by subject</small></div></button>`;
+const lastCard=l=>l&&SEC[l.k]?`<button class="wide" data-sec="${l.k}"><span style="font-size:1.6rem">${SEC[l.k][0]}</span><div class="grow"><small>Last learnt</small><b>${esc(l.title)}</b><small>${esc(l.subject)} · ${SEC[l.k][1]}</small></div><b>Continue ›</b></button>`:'';
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const getPlan=async()=>(await db.collection('materials').where('type','==','plan').get()).docs.map(x=>({id:x.id,shared:true,...x.data()}));
+const planTasks=(cls,prog)=>[...cls,...Object.entries(prog.plan||{}).map(([id,t])=>({id,...t}))].sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+const planRow=(t,prog,day)=>{const done=(prog.planDone||{})[t.id]===today(), now=day===new Date().getDay();
+ return `<div class="card"><b>${esc(t.time||'')} ${esc(t.title)}</b><br><small>${esc(t.subject||'General')}${t.shared?' · Class plan':''}</small><br>${!isAdmin&&now?`<button data-tick="${t.id}">${done?'✓ Done':'Mark done'}</button>`:''}${isAdmin||!t.shared?`<button data-drop="${t.id}">Delete</button>`:''}</div>`};
+async function planner(day=new Date().getDay()){
+ const uid=auth.currentUser.uid, [cls,prog,sc]=await Promise.all([getPlan(),getProg(),allScores()]), qz=await db.collection('quizzes').get();
+ const list=planTasks(cls,prog).filter(t=>t.day===day), sub={};
+ sc.filter(r=>r.uid===uid).forEach(r=>{const d=qz.docs.find(x=>x.id===r.quiz), k=(d&&d.data().subject)||'General', v=sub[k]||(sub[k]=[0,0]);v[0]+=r.score;v[1]+=r.total});
+ const weak=Object.entries(sub).sort((a,b)=>a[1][0]/a[1][1]-b[1][0]/b[1][1])[0], left=Math.max(0,Math.ceil((new Date(2027,4,4)-Date.now())/864e5));
+ at('plan',()=>planner(day));
+ app.innerHTML=bar('plan')+`<h1>📅 Study planner</h1><div class="box" style="background:#35536f26"><b>${left} days to practicals</b>${weak&&!isAdmin?`<br>Suggestion: revise <b>${esc(weak[0])}</b>, your weakest subject.`:''}</div><select id="day" aria-label="Day" style="width:100%;font:inherit;padding:.6rem;border-radius:10px">${DAYS.map((n,i)=>`<option value="${i}" ${i===day?'selected':''}>${n}</option>`).join('')}</select>`+
+ (list.map(t=>planRow(t,prog,day)).join('')||'<p>Nothing planned for this day.</p>')+`<h2>${isAdmin?'Add to the class plan':'Add to my plan'}</h2><input id="ps" placeholder="Subject"><input id="pt" placeholder="Topic"><input id="ph" type="time" aria-label="Time"><button id="padd">Add for ${DAYS[day]}</button>`;
+ wire();
+ const me=db.collection('progress').doc(uid), redo=()=>planner(day).catch(fail);
+ $('day').onchange=e=>planner(+e.target.value).catch(fail);
+ $('padd').onclick=()=>{const t={subject:$('ps').value.trim(),title:$('pt').value.trim(),time:$('ph').value,day};
+  if(!t.title||!t.time)return showMsg('Add a topic and a time.');
+  (isAdmin?db.collection('materials').add({type:'plan',...t}):me.set({plan:{['t'+Date.now()]:t}},{merge:true})).then(redo).catch(fail)};
+ app.querySelectorAll('[data-tick]').forEach(b=>b.onclick=()=>me.set({planDone:{[b.dataset.tick]:today()},days:{[today()]:true}},{merge:true}).then(redo).catch(fail));
+ app.querySelectorAll('[data-drop]').forEach(b=>b.onclick=()=>{if(!confirm('Delete this task?'))return;
+  (isAdmin?db.collection('materials').doc(b.dataset.drop).delete():me.set({plan:{[b.dataset.drop]:firebase.firestore.FieldValue.delete()}},{merge:true})).then(redo).catch(fail)});
+}
+async function study(){
+ const prog=await getProg();
+ at('study',study);
+ app.innerHTML=bar('study')+'<h1>Study corner</h1><div class="box" style="background:#35536f26"><b>Keep learning, one topic at a time</b><br><small>Pick up where you left off.</small></div>'+
+ Object.entries(SEC).map(([k,[i,t]])=>`<button class="wide" data-sec="${k}"><span style="font-size:1.8rem">${i}</span><div><b>${t}</b><small>${SUB[k]}</small></div></button>`).join('')+'<button class="wide" data-tab="plan"><span style="font-size:1.8rem">📅</span><div><b>Study planner</b><small>Plan your week</small></div></button>'+(prog.last?'<h2>Recently viewed</h2>'+lastCard(prog.last):'')+soon();
+ wire();
+}
+const getDone=async()=>(await getProg()).done||{};
+const thumb=u=>{const m=String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/);return m?`<img src="https://img.youtube.com/vi/${m[1]}/mqdefault.jpg" alt="" style="width:100%;border-radius:10px">`:''};
+async function section(k,paper='1'){
+ const [icon,name]=SEC[k], isCards=k==='cards', isPast=k==='past', done=await getDone();
+ const items=(await db.collection('materials').where('type','==',k).get()).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>((a.subject||'')+a.title).localeCompare((b.subject||'')+b.title));
+ const subs=[...new Set(items.map(m=>m.subject||'General'))], verb=k==='videos'?'watched':'read';
+ at('sec'+k,()=>section(k,paper));
+ app.innerHTML=bar(k)+`<h1>${icon} ${name}</h1>`+(isPast?'<div class="tabs">'+[1,2,3].map(p=>`<button data-paper="${p}" class="${paper==p?'':'off'}">Paper ${p}</button>`).join('')+'</div>':'')+'<input id="find" placeholder="Search"><div class="row">'+['All',...subs].map(x=>`<button data-sub="${esc(x)}">${esc(x)}</button>`).join('')+'</div>'+
+ items.map((m,n)=>isPast&&String(m.paper||1)!==paper?'':`<div class="card" data-s="${esc(m.subject||'General')}" data-t="${esc(m.title.toLowerCase())}">${k==='videos'?thumb(m.url):''}<small>${esc(m.subject||'General')}</small><br><b>${esc(m.title)}</b><br>${isCards?`<button data-study="${n}">Study ${m.cards.length} cards</button>`:m.text?`<button data-read="${n}">Read</button>`:`<a data-go="${n}" href="${esc(m.url)}" target="_blank" rel="noopener">${k==='videos'?'▶ Watch':'Open'}</a>`}${!isAdmin&&(k==='notes'||k==='videos')?` <button data-mark="${m.id}">${done[m.id]?'✓ '+verb[0].toUpperCase()+verb.slice(1):'Mark as '+verb}</button>`:''}${isAdmin?` <button data-rm="${m.id}">🗑 Delete</button>`:''}</div>`).join('')+(items.length?'':'<p>Nothing here yet.</p>')+
+ (isAdmin?`<h2>Add</h2><input id="subj" placeholder="Subject"><input id="mt" placeholder="Title">${isPast?'<select id="paper"><option value="1">Paper 1</option><option value="2">Paper 2</option><option value="3">Paper 3</option></select>':''}${isCards?'<textarea id="val" rows="8" placeholder="One card per line:&#10;Question | Answer"></textarea>':`<input id="val" placeholder="Paste the ${k==='videos'?'YouTube':'Google Drive'} link">`}${k==='notes'?'<textarea id="typed" rows="8" placeholder="Or type your note here (leave the link empty)"></textarea>':''}<button id="add">Save</button>`:'');
+ wire();
+ let sub='All';
+ const filter=()=>app.querySelectorAll('[data-s]').forEach(c=>c.hidden=!((sub==='All'||c.dataset.s===sub)&&c.dataset.t.includes($('find').value.toLowerCase())));
+ $('find').oninput=filter;
+ app.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{sub=b.dataset.sub;filter()});
+ app.querySelectorAll('[data-paper]').forEach(b=>b.onclick=()=>section(k,b.dataset.paper).catch(fail));
+ const read=n=>{const m=items[n], list=items.map((x,i)=>x.text?i:-1).filter(i=>i>=0), at=list.indexOf(n);
+  let size=+app.dataset.size||16;
+  at('read',()=>read(n)); learn(k,m);
+  app.innerHTML=bar(k)+`<h1>${esc(m.title)}</h1><button id="small">A−</button><button id="large">A+</button><div id="body" style="white-space:pre-wrap;font-size:${size}px">${esc(m.text)}</div>${at>0?'<button id="pv">← Previous</button>':''}${at<list.length-1?'<button id="nx">Next →</button>':''}${isAdmin?'':`<button id="mk">${done[m.id]?'✓ Read':'Mark as read'}</button>`}<button id="back">Back to notes</button>`;
+  wire();
+  const zoom=d=>{size=Math.min(28,Math.max(12,size+d));app.dataset.size=size;$('body').style.fontSize=size+'px'};
+  $('small').onclick=()=>zoom(-2); $('large').onclick=()=>zoom(2); $('back').onclick=()=>section(k).catch(fail);
+  if($('pv'))$('pv').onclick=()=>read(list[at-1]); if($('nx'))$('nx').onclick=()=>read(list[at+1]);
+  if($('mk'))$('mk').onclick=()=>db.collection('progress').doc(auth.currentUser.uid).set({done:{[m.id]:true}},{merge:true}).then(()=>{done[m.id]=true;$('mk').textContent='✓ Read'}).catch(fail);
+ };
+ app.querySelectorAll('[data-read]').forEach(b=>b.onclick=()=>read(+b.dataset.read));
+ app.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>learn(k,items[a.dataset.go]));
+ app.querySelectorAll('[data-study]').forEach(b=>b.onclick=()=>{learn(k,items[b.dataset.study]);flip(items[b.dataset.study])});
+ app.querySelectorAll('[data-mark]').forEach(b=>b.onclick=()=>db.collection('progress').doc(auth.currentUser.uid).set({done:{[b.dataset.mark]:true}},{merge:true}).then(()=>b.textContent='✓ '+verb[0].toUpperCase()+verb.slice(1)).catch(fail));
+ app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(confirm('Delete this item?'))db.collection('materials').doc(b.dataset.rm).delete().then(()=>section(k,paper)).catch(fail)});
+ if(isAdmin)$('add').onclick=()=>{
+  const title=$('mt').value.trim(), val=$('val').value.trim(), item={type:k,subject:$('subj').value.trim(),title};
+  if(isPast)item.paper=+$('paper').value;
+  if(isCards)item.cards=val.split('\n').filter(l=>l.includes('|')).map(l=>{const [q,...a]=l.split('|');return {q:q.trim(),a:a.join('|').trim()}});
+  else item.url=val;
+  const typed=k==='notes'?$('typed').value.trim():''; if(typed){item.text=typed;delete item.url}
+  if(!title||(isCards?!item.cards.length:!typed&&!val.startsWith('https://')))return showMsg(isCards?'Add a title and lines like: Question | Answer':'Add a title and a link starting with https://');
+  db.collection('materials').add(item).then(()=>section(k,String(item.paper||1))).catch(fail);
+ };
+}
+
+function flip(set){
+ let queue=[...set.cards], back=false;
+ const show=()=>{
+  at('flip'+set.title,()=>flip(set));
+  const c=queue[0];
+  app.innerHTML=bar()+`<h2>${esc(set.title)}</h2>`+(c?`<p>${queue.length} left</p><button id="card" style="width:100%;min-height:12rem">${esc(back?c.a:c.q)}<br><small>Tap to flip</small></button><button id="knew">✅ I know it</button><button id="again">🔁 Revise again</button>`:'<h1>🎉 All done!</h1><button id="redo">Start over</button>');
+  wire();
+  if(!c){$('redo').onclick=()=>flip(set);return}
+  $('card').onclick=()=>{back=!back;show()};
+  $('knew').onclick=()=>{queue.shift();back=false;show()};
+  $('again').onclick=()=>{queue.push(queue.shift());back=false;show()};
+ };
+ show();
+}
+const bar=(on='')=>{
+ const page=on;if(SEC[on]||on==='plan')on='study';
+ const tabs=isAdmin?[['home','Home'],['quizzes','Challenges'],['study','Study corner'],['students','Students'],['rank','Rankings']]:[['home','Home'],['quizzes','Challenges'],['study','Study corner'],['rank','Rankings'],['mine','Profile']];
+ const link=(k,i,t)=>`<button class="item ${k===on?'on':''}" ${SEC[k]?'data-sec':'data-tab'}="${k}">${i} &nbsp;${t}</button>`;
+ const name=auth.currentUser.displayName||newName||auth.currentUser.email;
+ return `<div class="head"><button id="burger" aria-label="Menu">≡</button><b>QuizNest</b></div><div class="overlay" id="overlay"></div><div class="drawer" id="drawer"><div class="who"><button id="shut" aria-label="Close menu">✕</button>${av(name,auth.currentUser.uid)}<h2>${esc(name)}</h2><small>${isAdmin?'Teacher':'Student'}</small></div>${link('home','🏠','Home')}<h3>STUDY</h3>${link('study','🎒','Study corner')}${link('plan','📅','Study planner')}${Object.entries(SEC).map(([k,[i,t]])=>link(k,i,t)).join('')}<h3>COMPETE</h3>${link('quizzes','🎯','Challenges')}${link('rank','🏆','Rankings')}<h3>${isAdmin?'TEACHER':'ME'}</h3>${isAdmin?link('new','➕','New challenge')+link('students','👥','Students'):link('mine','👤','My profile')}<button class="item" id="dm">🌓 &nbsp;Dark mode</button><button id="logout">↪ Log out</button></div><nav class="nav">${tabs.map(([k,t])=>`<button data-tab="${k}" class="${k===on?'on':''}"><span aria-hidden="true">${{home:'🏠',quizzes:'🎯',study:'🎒',students:'👥',rank:'🏆',mine:'👤'}[k]}</span>${t}</button>`).join('')}</nav>`};
+const wire=()=>{
+ clearInterval(tick); scrollTo(0,0);
+ app.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>section(b.dataset.sec).catch(fail));
+ $('logout').onclick=()=>auth.signOut(); $('dm').onclick=()=>$('theme').click();
+ const openDrawer=()=>{$('drawer').classList.add('open');$('overlay').classList.add('on')};
+ const closeDrawer=()=>{$('drawer').classList.remove('open');$('overlay').classList.remove('on')};
+ $('burger').onclick=openDrawer; $('shut').onclick=closeDrawer; $('overlay').onclick=closeDrawer;
+ // simple swipe left to close
+ let sx=0; $('drawer').ontouchstart=e=>sx=e.touches[0].clientX; $('drawer').ontouchend=e=>{if(sx-e.changedTouches[0].clientX>60)closeDrawer()};
+ app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+  closeDrawer();
+  const go={home,study,plan:()=>planner(),quizzes:challenges,new:create,students,rank:()=>rankings(),mine}[b.dataset.tab];
+  if(!go)return;
+  app.innerHTML='<div class="spin" role="status"></div>';
+  setTimeout(()=>Promise.resolve(go()).catch(fail), 80);
+ });
+};
+const QUOTES=['Small steps every day lead to big results.','Practise today, be confident on exam day.','A mistake you correct is a lesson you keep.','Start before you feel ready.','Consistency beats last-minute cramming.','Ask the question. Someone else is wondering too.','Revise a little, remember a lot.'];
+async function home(){
+ const get=async t=>(await db.collection('materials').where('type','==',t).get()).docs.map(x=>({id:x.id,...x.data()}));
+ const [note,sets,notes,vids,qs,sc,prog]=await Promise.all([get('announce'),get('cards'),get('notes'),get('videos'),db.collection('quizzes').get(),allScores(),getProg()]);
+ const cls=await getPlan();
+ const now=Date.now(), day=Math.floor((now+36e5)/864e5), prac=+new Date(2027,4,4), writ=+new Date(2027,5,1), start=+new Date(2026,8,1);
+ const cards=sets.flatMap(x=>x.cards||[]), c=cards[Math.floor(now/36e5)%(cards.length||1)];
+ const openNow=qs.docs.filter(d=>{const q=d.data();return !(q.opens>now)&&!(q.closes&&q.closes<now)});
+ const uid=auth.currentUser.uid, name=auth.currentUser.displayName||newName||'there', h=new Date().getHours();
+ const subs={}; [...notes,...vids].forEach(m=>{const v=subs[m.subject||'General']||(subs[m.subject||'General']=[0,0]);v[1]++;if((prog.done||{})[m.id])v[0]++});
+ const students=isAdmin?(await db.collection('students').get()).size:0;
+ const timer=(t,end,col)=>`<div class="box" style="flex:1;margin:0"><small>${t}</small><div data-d="${end}" style="font-size:2.4rem;font-weight:700;color:${col}">0</div><small>days</small><div data-h="${end}" style="font-weight:700;color:${col}"></div><progress max="100" value="${Math.max(0,Math.min(100,Math.round(100*(now-start)/(end-start))))}" style="width:100%;accent-color:${col}"></progress></div>`;
+ at('home',home);
+ app.innerHTML=bar('home')+`<div class="row">${av(name,uid)}<div class="grow"><small>Good ${h<12?'morning':h<17?'afternoon':'evening'},</small><h1 style="margin:0">${esc(name)} 👋</h1></div><svg class="clk" width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="13" cy="12" r="8" fill="#e8a317"/><circle cx="41" cy="12" r="8" fill="#e8a317"/><circle cx="27" cy="30" r="20" fill="#fff" stroke="#e8a317" stroke-width="5"/><path d="M27 19v11l8 5" fill="none" stroke="#35536f" stroke-width="4"/></svg></div>`+
+ (note[0]?`<div class="box">📢 ${esc(note[0].title)}</div>`:'')+
+ (isAdmin?`<div class="box">Students <b>${students}</b> · Challenges <b>${qs.size}</b> · Average <b>${Math.round(100*sc.reduce((a,r)=>a+r.score,0)/(sc.reduce((a,r)=>a+r.total,0)||1))}%</b></div><input id="ann" placeholder="Announcement (leave empty to remove)"><button id="post">Post announcement</button>`:`<div class="box" style="background:#e8821e26">🔥 <b>${streak(prog.days||{})}-day streak</b><br><small>${(prog.days||{})[today()]?'Done for today. Come back tomorrow.':'Study today to keep it going.'}</small></div>`)+
+ `<div class="row" style="align-items:stretch;flex-wrap:nowrap">${timer('🗓️ Practicals',prac,'#2f74d0')}${timer('✏️ Written exams',writ,'#7b55d6')}</div><p style="text-align:center"><b>Final Say</b></p>`+
+ openNow.map(d=>`<div class="box"><b>${esc(d.data().title)}</b><br><button data-tab="quizzes">Open challenges</button></div>`).join('')+
+ `<h2>Today's plan</h2>`+(planTasks(cls,prog).filter(t=>t.day===new Date().getDay()).map(t=>`<div class="box"><b>${esc(t.time||'')} ${esc(t.title)}</b>${(prog.planDone||{})[t.id]===today()?' ✓':''}</div>`).join('')||'<p>Nothing planned today.</p>')+'<button data-tab="plan">Open study planner</button>'+
+ (isAdmin?'':lastCard(prog.last)+(Object.keys(subs).length?'<h2>Subject progress</h2><div class="box">'+Object.entries(subs).map(([k,[a,b]])=>meter(k,Math.round(100*a/b))).join('')+'</div>':''))+
+ (c?`<button id="fc" class="box" style="width:100%;background:var(--bg);color:var(--fg)">🗂️ Flashcard of the hour<br><b>${esc(c.q)}</b><br><small>Tap to reveal</small></button>`:'')+
+ `<div class="box">💡 <i>${QUOTES[day%QUOTES.length]}</i></div>`+soon();
+ wire();
+ const run=()=>{app.querySelectorAll('[data-d]').forEach(e=>e.textContent=Math.floor(Math.max(0,e.dataset.d-Date.now())/864e5));
+  app.querySelectorAll('[data-h]').forEach(e=>{const x=Math.floor(Math.max(0,e.dataset.h-Date.now())/1000), z=n=>String(n).padStart(2,'0');e.textContent=`${z(Math.floor(x/3600)%24)}h ${z(Math.floor(x/60)%60)}m ${z(x%60)}s`})};
+ run(); tick=setInterval(run,1000);
+ if(c)$('fc').onclick=()=>{$('fc').querySelector('small').textContent=c.a};
+ if(isAdmin)$('post').onclick=()=>{const t=$('ann').value.trim(), r=db.collection('materials').doc('announce');(t?r.set({type:'announce',subject:'',title:t}):r.delete()).then(home).catch(fail)};
+}
+const left=t=>{const m=Math.max(0,Math.floor((t-Date.now())/1000));return `${Math.floor(m/86400)}d ${Math.floor(m/3600)%24}h ${Math.floor(m/60)%60}m ${m%60}s`};
+const status=q=>q.opens>Date.now()?'⏳ Opens in '+left(q.opens):q.closes?(q.closes>Date.now()?'⏱ Closes in '+left(q.closes):'🔒 Closed'):'Always open';
+const allScores=async()=>(await db.collection('scores').get()).docs.map(x=>x.data());
+let hues={}, staff={};
+const av=(n,u)=>`<span class="av" style="background:hsl(${hues[u]??[...n].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360},45%,40%)">${esc(n.trim()[0]||'?').toUpperCase()}</span>`;
+const ring=p=>`<span class="ring" style="--p:${p}"><b>${p}%</b></span>`;
+const rows=(l,from=0)=>l.map((r,i)=>`<div class="row card ${r.uid===auth.currentUser.uid?'me':''}" data-n="${esc(r.name.toLowerCase())}"><b>${place(l,r)}</b>${av(r.name,r.uid)}<span class="grow">${esc(r.name)}</span><b class="pill">${r.score}/${r.total}</b></div>`).join('');
+function board(title,sub,l,podium,again){
+ at(podium?'rank':'board'+title,again);
+ app.innerHTML=bar(podium?'rank':'quizzes')+`<h1>${esc(title)}</h1><p>${sub}</p><input id="find" placeholder="Search a name">`+(podium&&l.length>2?'<div class="row" style="align-items:flex-end;text-align:center">'+[1,0,2].map(i=>`<div class="grow box" style="padding-top:${i?.8:2}rem">${['🥇','🥈','🥉'][i]}<br>${esc(l[i].name)}<br><b>${l[i].score}</b></div>`).join('')+'</div>':'')+(rows(l)||'<p>No scores yet.</p>');
+ wire();
+ $('find').oninput=e=>app.querySelectorAll('[data-n]').forEach(r=>r.style.display=r.dataset.n.includes(e.target.value.toLowerCase())?'':'none');
+}
+const best=l=>l.sort((a,b)=>b.score-a.score);
+const place=(l,r)=>1+l.filter(x=>x.score>r.score).length;
+const latest=(qz,sc)=>{const now=Date.now(), when=d=>{const q=d.data();return Math.max(q.opens||0,q.created||0)||Math.max(0,...sc.filter(r=>r.quiz===d.id&&r.at).map(r=>r.at.toMillis()))};
+ return qz.docs.filter(d=>!(d.data().opens>now)).sort((a,b)=>when(b)-when(a))};
+const hidden=q=>!isAdmin&&q.closes&&Date.now()<q.closes+15000;
+const waitBox=(q,me)=>`<div class="box" style="background:#35536f26">${me?`Your score: <b>${me.score}/${me.total}</b>`:'You have no score for this challenge yet.'}<br>🔒 The ranking opens after ${when(q.closes)}.</div>`;
+async function rankings(id){
+ const [qz,sc]=await Promise.all([db.collection('quizzes').get(),allScores()]), list=latest(qz,sc), d=list.find(x=>x.id===id)||list[0];
+ if(!d){at('rank',rankings);app.innerHTML=bar('rank')+'<h1>Rankings</h1><p>No challenge has opened yet.</p>';return wire()}
+ const uid=auth.currentUser.uid, q=d.data(), l=best(sc.filter(r=>r.quiz===d.id&&!staff[r.uid])), me=l.find(r=>r.uid===uid), open=!(q.closes&&q.closes<Date.now());
+ const lock=hidden(q);
+ board('Rankings',esc(q.title)+(lock?'':' · '+l.length+' participants'),lock?[]:l,true,()=>rankings(d.id));
+ app.querySelector('h1').insertAdjacentHTML('afterend',`<select id="pick" aria-label="Challenge" style="width:100%;font:inherit;padding:.6rem;border-radius:10px">${list.map(x=>`<option value="${x.id}" ${x.id===d.id?'selected':''}>${esc(x.data().title)}</option>`).join('')}</select>`+(isAdmin?'':lock?waitBox(q,me):`<div class="box" style="background:#35536f26">${me?`Your rank: <b>${place(l,me)} of ${l.length}</b> · Score <b>${me.score}/${me.total}</b>`:'You have no score for this challenge yet.'+(open?'<br><button data-tab="quizzes">Go to challenges</button>':'')}</div>`));
+ if(lock)$('find').hidden=true;
+ $('pick').onchange=e=>rankings(e.target.value).catch(fail);
+ app.querySelectorAll('[data-tab="quizzes"]').forEach(b=>b.onclick=()=>challenges().catch(fail));
+}
+async function ranking(d){
+ const l=best((await allScores()).filter(r=>r.quiz===d.id&&!staff[r.uid]));
+ if(hidden(d.data())){board(d.data().title,'',[],false,()=>ranking(d));$('find').hidden=true;app.querySelector('h1').insertAdjacentHTML('afterend',waitBox(d.data(),l.find(r=>r.uid===auth.currentUser.uid)));return}
+ board(d.data().title,l.length+' participants',l,false,()=>ranking(d));
+}
+
+const meter=(n,p)=>`<p style="margin:.5rem 0">${esc(n)}: <b>${p}%</b><br><progress max="100" value="${p}" style="width:100%"></progress></p>`;
+async function mine(){
+ const uid=auth.currentUser.uid, name=auth.currentUser.displayName||newName||auth.currentUser.email;
+ const [all,qz,mat,done]=await Promise.all([allScores(),db.collection('quizzes').get(),db.collection('materials').get(),getDone()]);
+ const my=all.filter(r=>r.uid===uid), inQ=id=>all.filter(r=>r.quiz===id&&!staff[r.uid]), newest=latest(qz,all)[0], locked=id=>{const d=qz.docs.find(x=>x.id===id);return d&&hidden(d.data())};
+ const mineNew=newest&&!locked(newest.id)&&my.find(r=>r.quiz===newest.id), rank=mineNew?'#'+place(inQ(newest.id),mineNew):'–';
+ const pct=(a,b)=>b?Math.round(100*a/b):0, sum=k=>my.reduce((a,r)=>a+r[k],0), sub={};
+ my.forEach(r=>{const d=qz.docs.find(x=>x.id===r.quiz), k=(d&&d.data().subject)||'General', v=sub[k]||(sub[k]=[0,0]);v[0]+=r.score;v[1]+=r.total});
+ const got=t=>{const l=mat.docs.filter(d=>d.data().type===t);return pct(l.filter(d=>done[d.id]).length,l.length)};
+ let quiet; try{quiet=localStorage.getItem('quiet')}catch(e){}
+ at('me',mine);
+ app.innerHTML=bar('mine')+`<div class="row">${av(name,uid)}<h1>${esc(name)}</h1></div><div class="stats">${[['Latest rank',rank],['Total',sum('score')],['Challenges',my.length],['Average',pct(sum('score'),sum('total'))+'%']].map(([a,v])=>`<div class="stat"><b>${v}</b>${a}</div>`).join('')}</div><h2>Study progress</h2>${meter('Notes read',got('notes'))}${meter('Videos watched',got('videos'))}<h2>Weak subjects first</h2>${Object.entries(sub).map(([k,[a,b]])=>[k,pct(a,b)]).sort((a,b)=>a[1]-b[1]).map(x=>meter(...x)).join('')||'<p>No results yet.</p>'}<h2>Past challenges</h2>`+
+ (my.map(r=>`<div class="card past"><div><b>${esc(r.title)}</b><br>${r.score}/${r.total} · ${locked(r.quiz)?'Rank after closing':`Rank ${place(inQ(r.quiz),r)} of ${inQ(r.quiz).length}`}</div><button data-rev="${r.quiz}">My result</button></div>`).join('')||'<p>No results yet.</p>')+
+ `<h2>Settings</h2><button id="snd">Sound: ${quiet?'off':'on'}</button><button id="pw">Change password</button><p>Avatar colour</p>${[0,30,130,210,270,330].map(h=>`<button data-hue="${h}" aria-label="Colour ${h}" style="background:hsl(${h},45%,40%);width:3rem;height:3rem"></button>`).join('')}`;
+ wire();
+ $('snd').onclick=()=>{quiet=!quiet;try{quiet?localStorage.setItem('quiet','1'):localStorage.removeItem('quiet')}catch(e){}$('snd').textContent='Sound: '+(quiet?'off':'on')};
+ app.querySelectorAll('[data-hue]').forEach(b=>b.onclick=()=>db.collection('avatars').doc(uid).set({hue:+b.dataset.hue},{merge:true}).then(()=>{hues[uid]=+b.dataset.hue;return mine()}).catch(fail));
+ $('pw').onclick=()=>auth.sendPasswordResetEmail(auth.currentUser.email).then(()=>showMsg('Check your email (and spam) for a link to change your password.')).catch(fail);
+ app.querySelectorAll('[data-rev]').forEach(b=>b.onclick=async()=>{
+  try{const d=await db.collection('quizzes').doc(b.dataset.rev).get(); if(!d.exists)return showMsg('This challenge has been deleted.'); await open(d)}catch(e){fail(e)}
+ });
+}
+
+const why=e=>({'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'Wrong email or password.','auth/invalid-login-credentials':'Wrong email or password.','auth/invalid-email':'Enter a valid email address.','auth/email-already-in-use':'This email already has an account. Log in instead.','auth/weak-password':'Use at least 6 characters for your password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No connection. Check your data or VPN.'}[e.code]||'Something went wrong. Please try again.');
+function login(){
+ const field=(id,ph,auto)=>`<div class="pw"><input id="${id}" type="password" placeholder="${ph}" autocomplete="${auto}" style="padding-right:4.5rem"><button type="button" data-show="${id}">Show</button></div>`;
+ app.innerHTML=`<div class="auth"><div class="logo">🎓</div><h1 style="margin:0">QuizNest</h1><p>Learn, practise and pass your GCE.</p><div class="card"><div class="tabs"><button id="tin">Log in</button><button id="tup" class="off">Sign up</button></div>
+ <div class="su" hidden><input id="name" placeholder="Full name" autocomplete="name"><select id="level" aria-label="Level"><option value="">Choose your level</option><option>O Level</option><option>A Level</option></select></div>
+ <input id="email" type="email" placeholder="Email" autocomplete="email">${field('pass','Password (6+ characters)','current-password')}<div class="su" hidden>${field('pass2','Confirm password','new-password')}</div>
+ <p id="msg" role="alert"></p><button class="go" id="in">Log in</button><button class="go" id="up" hidden>Create account</button><button class="link" id="forgot">Forgot password?</button></div></div>`;
+ const say=t=>$('msg').textContent=t, val=id=>$(id).value.trim();
+ const tab=n=>{app.querySelectorAll('.su').forEach(x=>x.hidden=!n);$('up').hidden=!n;$('in').hidden=$('forgot').hidden=n;$('tup').className=n?'':'off';$('tin').className=n?'off':'';say('')};
+ const busy=(b,label,job)=>{const old=b.textContent;b.disabled=true;b.textContent=label;say('');job().catch(e=>say(why(e))).finally(()=>{b.disabled=false;b.textContent=old})};
+ $('tin').onclick=()=>tab(false);$('tup').onclick=()=>tab(true);
+ app.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{const i=$(b.dataset.show), hide=i.type==='password';i.type=hide?'text':'password';b.textContent=hide?'Hide':'Show'});
+ $('in').onclick=()=>{if(!val('email')||!$('pass').value)return say('Enter your email and password.');newLevel=''; busy($('in'),'Logging in…',()=>auth.signInWithEmailAndPassword(val('email'),$('pass').value))};
+ $('up').onclick=()=>{
+  if(!val('name'))return say('Enter your full name.');
+  if(!val('level'))return say('Choose your level.');
+  if($('pass').value!==$('pass2').value)return say('The two passwords do not match.');
+  newName=val('name'); newLevel=val('level');
+  busy($('up'),'Creating account…',()=>auth.createUserWithEmailAndPassword(val('email'),$('pass').value).then(c=>c.user.updateProfile({displayName:newName}).then(()=>c.user.sendEmailVerification())));
+ };
+ $('forgot').onclick=()=>{if(!val('email'))return say('Type your email above, then tap Forgot password.');busy($('forgot'),'Sending…',()=>auth.sendPasswordResetEmail(val('email')).then(()=>showMsg('If that email has an account, a reset link is on its way. Check spam too.')))};
+}
+
+async function challenges(){
+ clearInterval(tick);
+ const uid = auth.currentUser.uid;
+ let student = {};
+ if (!isAdmin) {
+  student = (await db.collection('students').doc(uid).get()).data() || {};
+  if (!student.level) return showMsg('Please set your level first.');
+  if (!student.subject) {
+   // First time: choose subject
+   const subs = SUBJECTS[student.level] || [];
+   at('choose-sub', challenges);
+   app.innerHTML = bar('quizzes') + `<h1>Choose your subject</h1><p>You can only attempt challenges for the subject you choose. This cannot be changed later.</p>` +
+    subs.map(s => `<button class="wide" data-pick="${esc(s)}"><b>${esc(s)}</b></button>`).join('');
+   wire();
+   app.querySelectorAll('[data-pick]').forEach(b => b.onclick = async () => {
+    await db.collection('students').doc(uid).set({subject: b.dataset.pick}, {merge: true});
+    challenges();
+   });
+   return;
+  }
+ }
+ const list = await db.collection('quizzes').get();
+ const sc = await allScores(), now = Date.now();
+ const kind = q => q.opens > now ? 'up' : q.closes && q.closes < now ? 'done' : 'open', order = {open:0, up:1, done:2};
+ const myLevel = student.level, mySubject = student.subject;
+ at('ch', challenges);
+ app.innerHTML = bar('quizzes') + `<h1>Challenges${mySubject ? ' · ' + esc(mySubject) : ''}</h1>` + (isAdmin ? '<button data-tab="new">➕ New challenge</button>' : '') +
+  '<div class="row">' + [['all','All'],['open','Open'],['up','Upcoming'],['done','Finished']].map(([k,t]) => `<button data-f="${k}">${t}</button>`).join('') + '</div>' +
+  [...list.docs].sort((a,b) => order[kind(a.data())] - order[kind(b.data())] || (b.data().opens||0) - (a.data().opens||0)).map(d => {
+   const q = d.data(), p = sc.filter(r => r.quiz === d.id), me = p.find(r => r.uid === uid), k = kind(q);
+   const canStart = isAdmin || !mySubject || q.subject === mySubject || q.subject === ALL || !q.subject;
+   return `<div class="box" data-k="${k}"><small data-q="${d.id}">${status(q)}</small>${q.subject ? `<br><small class="pill">${esc(q.subject)}</small>` : ''}${q.closes ? `<br><small>Closes: ${when(q.closes)}</small>` : ''}<div class="row">${ring(me ? Math.round(100 * me.score / me.total) : 0)}<div class="grow"><b>${esc(q.title)}</b><br><small>${q.qs.length} questions · ${q.mins} min</small></div></div><div class="row">${p.slice(0,3).map(r => av(r.name, r.uid)).join('')}<small>${p.length > 3 ? `and ${p.length-3} others participated` : p.length ? p.length + ' participated' : 'No one has participated yet'}</small></div><button class="green" data-rank="${d.id}">Ranking</button><button data-id="${d.id}" ${k === 'up' && !isAdmin ? 'disabled' : ''} ${!canStart ? 'disabled' : ''}>${isAdmin ? 'Results' : me || k === 'done' ? 'My Result' : canStart ? 'Start' : 'Locked'}</button>${isAdmin ? `<button class="red" data-del="${d.id}">Delete</button>` : ''}</div>`;
+  }).join('');
+ wire();
+ // rest of the original wiring remains the same below
+ app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => app.querySelectorAll('[data-k]').forEach(c => c.hidden = b.dataset.f !== 'all' && c.dataset.k !== b.dataset.f));
+ app.querySelectorAll('[data-rank]').forEach(b => b.onclick = () => ranking(list.docs.find(x => x.id === b.dataset.rank)).catch(fail));
+ tick = setInterval(() => app.querySelectorAll('small[data-q]').forEach(e => e.textContent = status(list.docs.find(d => d.id === e.dataset.q).data())), 1000);
+ if (isAdmin) for (const d of list.docs) { const k = db.collection('keys').doc(d.id), v = (await k.get()).data(); if (v && !v.m) await k.update({m: Object.assign({}, v.a)}) }
+ app.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+  if (!confirm('Delete this challenge and all its results? This cannot be undone.')) return;
+  const id = b.dataset.del;
+  try {
+   const at = await db.collection('attempts').where('quiz', '==', id).get();
+   for (const x of at.docs) await x.ref.delete();
+   for (const x of (await db.collection('scores').where('quiz', '==', id).get()).docs) await x.ref.delete();
+   await db.collection('keys').doc(id).delete();
+   await db.collection('quizzes').doc(id).delete();
+   await challenges();
+  } catch (e) { fail(e) }
+ });
+ app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
+  const d = list.docs.find(x => x.id === b.dataset.id);
+  (isAdmin ? results(d) : open(d)).catch(fail);
+ });
+}
+
+function create(){
+ at('new',create);
+ app.innerHTML=bar('new')+`<h1>New challenge</h1>
+ <input id="title" placeholder="Title">
+ <select id="level"><option value="">Level</option><option>O Level</option><option>A Level</option></select>
+ <select id="subject"><option value="">Subject</option><option>Computer Science</option><option>ICT</option><option>Industrial Informatics</option><option>All</option></select>
+ <input id="mins" type="number" min="1" placeholder="Minutes">
+ <label>Opens (optional)<input id="opens" type="datetime-local"></label><label>Closes (required)<input id="closes" type="datetime-local"></label>
+ <p>One blank line between questions. Put * before the correct option. Start the explanation line with =</p>
+ <textarea id="text" rows="12" placeholder="What is 2 + 2?&#10;3&#10;*4&#10;5&#10;=Two plus two makes four."></textarea><button id="pre">Preview questions</button><div id="preview"></div><button id="saveq">Save challenge</button>`;
+ wire();
+ $('pre').onclick=()=>{$('preview').innerHTML=$('text').value.trim().split(/\n\s*\n/).map((b,i)=>{const [q,...o]=b.split('\n').map(x=>x.trim()).filter(Boolean);return `<div class="box"><b>${i+1}. ${esc(q||'')}</b>${o.map(l=>`<br>${l[0]==='*'?'✅ '+esc(l.slice(1)):l[0]==='='?'💡 '+esc(l.slice(1)):'⚪ '+esc(l)}`).join('')}</div>`}).join('')};
+ $('saveq').onclick=async()=>{
+  const title=$('title').value.trim(), mins=parseInt($('mins').value,10), level=$('level').value, subject=$('subject').value;
+  const blocks=$('text').value.trim().split(/\n\s*\n/).map(b=>b.split('\n').map(s=>s.trim()).filter(Boolean));
+  const why=blocks.map(b=>b.filter(l=>l[0]==='=').map(l=>l.slice(1).trim()).join(' '));
+  blocks.forEach((b,i)=>blocks[i]=b.filter(l=>l[0]!=='='));
+  const bad=blocks.findIndex(b=>b.length<3||b.slice(1).filter(o=>o[0]==='*').length!==1);
+  if(!title||!(mins>0))return showMsg('Add a title and time.');
+  if(!level||!subject)return showMsg('Choose level and subject.');
+  if(bad>=0)return showMsg(`Check question ${bad+1}: it needs 2+ options and one *.`);
+  const opens=$('opens').value?new Date($('opens').value).getTime():0, closes=$('closes').value?new Date($('closes').value).getTime():0;
+  if(!closes)return showMsg('Set a closing time.');
+  if(closes&&closes<=Math.max(opens,Date.now()))return showMsg('The closing time must be in the future and after the opening time.');
+  const ref=db.collection('quizzes').doc(), batch=db.batch();
+  batch.set(ref,{created:Date.now(),title,subject,level,mins,opens,closes,qs:blocks.map(b=>({q:b[0],o:b.slice(1).map(o=>o.replace(/^\*/,''))}))});
+  batch.set(db.collection('keys').doc(ref.id),{a:blocks.map(b=>b.slice(1).findIndex(o=>o[0]==='*')),m:Object.assign({},blocks.map(b=>b.slice(1).findIndex(o=>o[0]==='*'))),e:why});
+  await batch.commit().then(challenges).catch(fail);
+ };
+}
+
+const mark=(ans,key)=>key.filter((a,i)=>ans[i]===a).length;
+
+async function students(){
+ const people=(await db.collection('students').get()).docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>a.name.localeCompare(b.name));
+ const tries=(await db.collection('attempts').get()).docs.map(x=>x.data()), sc=await allScores();
+ at('students',students);
+ app.innerHTML=bar('students')+`<h1>Students (${people.length})</h1>`+(people.map((r,i)=>{const n=tries.filter(t=>t.uid===r.id).length;return `<div class="card">${i+1}. <b>${esc(r.name)}</b><br><small>${esc(r.email)}${r.level?' · '+esc(r.level):''}</small><br>${n?'Challenges taken: '+n:'No challenge taken yet'}${sc.filter(x=>x.uid===r.id).map(x=>`<br><small>${esc(x.title)}: ${x.score}/${x.total}</small>`).join('')}</div>`}).join('')||'<p>No students yet.</p>');
+ wire();
+}
+
+async function results(d){
+ const key=(await db.collection('keys').doc(d.id).get()).data().a, qs=d.data().qs;
+ const rows=(await db.collection('attempts').where('quiz','==',d.id).get()).docs.map(x=>x.data());
+ const exits={}; for(const r of rows){try{exits[r.uid]=(((await db.collection('progress').doc(r.uid).get()).data()||{}).exits||{})[d.id]}catch(e){}}
+ at('res'+d.id,()=>results(d));
+ app.innerHTML=bar()+`<h1>${esc(d.data().title)}</h1>`+(rows.length?rows.map(r=>`<div class="card">${esc(r.name)}: <b>${mark(r.ans,key)} / ${key.length}</b>${r.done?'':' (not submitted)'}${exits[r.uid]?`<br><small>Left ${exits[r.uid].n} time(s), ${exits[r.uid].secs} seconds away</small>`:''}</div>`).join(''):'<p>No attempts yet.</p>')+(rows.length?'<h2>Most-failed questions</h2>'+qs.map((x,i)=>[x.q,Math.round(100*rows.filter(r=>r.ans[i]!==key[i]).length/rows.length)]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>meter(...x)).join(''):'');
+ wire();
+}
+
+const MAX=4;
+const mix=(n,seed)=>{let h=0;for(const c of seed)h=(h*31+c.charCodeAt(0))>>>0;const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){h=(Math.imul(h,1664525)+1013904223)>>>0;const j=(h>>>16)%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+async function open(d){
+ const quiz=d.data(), uid=auth.currentUser.uid, ref=db.collection('attempts').doc(d.id+'_'+uid);
+ let snap=await ref.get();
+ if(!snap.exists){
+  if(quiz.opens&&Date.now()<quiz.opens)return showMsg('This challenge opens on '+when(quiz.opens));
+  if(quiz.closes&&Date.now()>quiz.closes)return showMsg("You didn't take this challenge and it is now closed.");
+  if(!confirm(`You have ${quiz.mins} minutes and one attempt. Leaving the challenge is recorded, and the ${MAX}th time submits it. Start now?`))return;
+  await ref.set({quiz:d.id,uid,name:auth.currentUser.displayName||newName||auth.currentUser.email,start:firebase.firestore.FieldValue.serverTimestamp(),done:false,ans:{}});
+  snap=await ref.get();
+ }
+ const att=snap.data(), end=Math.min(att.start.toMillis()+quiz.mins*60000, quiz.closes||Infinity), ans=att.ans;
+ let sent=false;
+ const finish=async()=>{
+  if(sent)return; sent=true; clearInterval(tick);
+  await ref.update({done:true}).catch(e=>{if(Date.now()<end)throw e});
+  app.innerHTML='<div class="spin"></div><h2 style="text-align:center">Marking your answers…</h2>';
+  await new Promise(r=>setTimeout(r,1800));
+  await score(); beep([660,880]);
+ };
+ let ac; const beep=f=>{try{if(localStorage.getItem('quiet'))return;ac=ac||new AudioContext();f.forEach((h,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=h;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start(ac.currentTime+i*.15);o.stop(ac.currentTime+i*.15+.14)})}catch(e){}};
+ const score=async()=>{
+  const mineNow=(await ref.get()).data(), final=mineNow.ans, total=quiz.qs.length;
+  const held=false; // allow immediate corrections after submit
+  let k=null, n=0;
+  k=await db.collection('keys').doc(d.id).get().then(x=>x.data()).catch(()=>null);
+  if(k)n=mark(final,k.a);
+  if(!isAdmin){
+   const sr=db.collection('scores').doc(d.id+'_'+uid), old=await sr.get();
+   const put=v=>sr.set({quiz:d.id,uid,name:mineNow.name,title:quiz.title,score:v,total,at:firebase.firestore.FieldValue.serverTimestamp()});
+   if(old.exists)n=old.data().score;
+   else if(k)await put(n).catch(()=>{});
+   else{
+    let ok=false, err;
+    for(let v=0;v<=total&&!ok;v++)try{await put(v);ok=true;n=v}catch(e){err=e;if(e.code!=='permission-denied')throw e}
+    if(!ok)throw err;
+   }
+  }
+  const key=k&&k.a, om=total-Object.keys(final).length, pc=v=>Math.round(100*v/total);
+  at('score'+d.id,()=>open(d)); learn();
+  app.innerHTML=bar('quizzes')+`<h1>${esc(quiz.title)}</h1><div class="box row">${ring(pc(n))}<div><b>Score ${n}/${total}</b><br>✅ Correct ${pc(n)}%<br>❌ Incorrect ${pc(total-n-om)}%<br>⚪ Omitted ${pc(om)}%</div></div>`+(!k?`<div class="box">🔒 Corrections open ${quiz.closes?'after '+when(quiz.closes):'later'}.</div>`:'<button id="see">View corrections</button>')+'<button class="green" id="rk">See ranking</button>'; wire();
+  $('rk').onclick=()=>ranking(d).catch(fail); if(k)$('see').onclick=review;
+  function review(){  at('rev'+d.id,review); app.innerHTML=bar()+`<h1>${n} / ${total} correct</h1><p>${esc(quiz.title)}</p>`+(n<total?'<button id="only">Show failed only</button>':'')+quiz.qs.map((x,i)=>`<div class="card" data-ok="${final[i]===key[i]?1:0}"><b>${i+1}. ${esc(x.q)}</b><br>${final[i]===key[i]?'✅':'❌'} Your answer: ${final[i]===undefined?'none':esc(x.o[final[i]])}<br>Correct answer: <b>${esc(x.o[key[i]])}</b>${k.e&&k.e[i]?'<br>💡 '+esc(k.e[i]):''}</div>`).join(''); wire(); scrollTo(0,0);
+  const only=$('only'); if(only){let on=false; only.onclick=()=>{on=!on; app.querySelectorAll('[data-ok="1"]').forEach(c=>c.hidden=on); only.textContent=on?'Show all questions':'Show failed only'}}
+  }
+ };
+ if(att.done)return score();
+ if(Date.now()>=end)return finish();
+ let at_=0;
+ const order=mix(quiz.qs.length,uid+d.id);
+ const left_=(((await getProg()).exits||{})[d.id])||{n:0,secs:0};
+ if(!isAdmin&&left_.n>=MAX)return finish();
+ const keys=['(',')','C','÷','7','8','9','×','4','5','6','-','1','2','3','+','0','.','='];
+ at('take'+d.id,()=>open(d));
+ app.innerHTML=`<div id="timer"></div><h2>${esc(quiz.title)}</h2><div id="qbox"></div><div id="calc" hidden><input id="cv" readonly aria-label="Calculator result">${keys.map(k=>`<button data-c="${k}">${k}</button>`).join('')}</div><div class="qbar"><select id="jump" aria-label="Question number">${quiz.qs.map((x,i)=>`<option value="${i}">${i+1}/${quiz.qs.length}</option>`).join('')}</select><button id="cb">Calc</button><button id="prev" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button><button id="send" class="red">Submit</button></div>`;
+ const show=i=>{at_=Math.max(0,Math.min(quiz.qs.length-1,i)); const qi=order[at_], x=quiz.qs[qi]; $('jump').value=at_;
+  const name=esc(auth.currentUser.displayName||newName||auth.currentUser.email);
+  $('qbox').innerHTML=`<p><b>${at_+1}) ${esc(x.q)}</b></p>`+mix(x.o.length,uid+d.id+qi).map((j,p)=>`<label class="opt ${ans[qi]===j?'sel':''}"><input type="radio" name="o" value="${j}" ${ans[qi]===j?'checked':''}> <b>${String.fromCharCode(65+p)}.</b> ${esc(x.o[j])}</label>`).join('')+`<div class="mark" aria-hidden="true">${(name+'  ').repeat(30)}</div>`;
+  $('qbox').querySelectorAll('input').forEach(r=>r.onchange=()=>{ans[qi]=+r.value; show(at_); ref.update({ans}).catch(()=>showMsg('That answer was not saved. Check your connection or the time.'))});
+ };
+ const save=()=>db.collection('progress').doc(uid).set({exits:{[d.id]:{n:left_.n,secs:left_.secs}}},{merge:true}).catch(()=>{});
+ let gone=0;
+ document.onvisibilitychange=()=>{
+  if(isAdmin||sent||!document.getElementById('timer'))return;
+  if(document.hidden){gone=Date.now();left_.n++;return save()}
+  if(!gone)return;
+  left_.secs+=Math.round((Date.now()-gone)/1000);gone=0;save();
+  if(left_.n>=MAX){showMsg('You left the challenge '+MAX+' times. Your answers are being submitted.');finish().catch(fail)}
+  else showMsg(`Warning ${left_.n}: do not leave the challenge. It submits automatically the ${MAX}th time you leave.`);
+ };
+ show(0);
+ $('jump').onchange=e=>show(+e.target.value); $('prev').onclick=()=>show(at_-1); $('next').onclick=()=>show(at_+1);
+ $('cb').onclick=()=>$('calc').hidden=!$('calc').hidden;
+ app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k=b.dataset.c, v=$('cv');
+  if(k==='C')v.value=''; else if(k==='=')try{const e=v.value.replace(/×/g,'*').replace(/÷/g,'/'); v.value=/^[0-9+\-*/(). ]+$/.test(e)?+Function('return '+e)().toFixed(8):''}catch(x){v.value='Error'} else v.value+=k});
+ $('send').onclick=()=>{const u=quiz.qs.filter((x,i)=>ans[i]===undefined).length;
+  if(!confirm(u?`${u} unanswered. Submit anyway?`:'Submit your answers?'))return; beep([520]); finish().catch(e=>{sent=false;fail(e)})};
+ const clock=()=>{
+  const s=Math.ceil((end-Date.now())/1000);
+  if(s<=0)return finish().catch(fail);
+  $('timer').textContent=`Time left ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+ };
+ tick=setInterval(clock,500); clock();
+}
+
+async function discussion(subject=''){
+ const level = (await db.collection('students').doc(auth.currentUser.uid).get()).data()?.level || 'O Level';
+ at('discuss',()=>discussion(subject));
+ if(!subject){
+  const subs = ['Mathematics','Physics','Chemistry','Biology','English','Computer Science','Economics','Accounting','General'];
+  app.innerHTML = bar('study') + `<h1>💬 Class discussion</h1><p>Separate for ${esc(level)}</p>` +
+   subs.map(s=>`<button class="wide" data-sub="${esc(s)}"><div class="grow"><b>${esc(s)}</b><small>View posts</small></div><b>›</b></button>`).join('');
+  wire();
+  app.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>discussion(b.dataset.sub));
+  return;
+ }
+ try {
+  const posts = (await db.collection('discussions').where('subject','==',subject).where('level','==',level).orderBy('at','desc').limit(30).get()).docs.map(d=>({id:d.id,...d.data()}));
+  app.innerHTML = bar('study') + `<h1>💬 ${esc(subject)}</h1><p>${esc(level)}</p>` +
+   (posts.map(p=>`<div class="card ${p.pinned?'me':''}"><b>${esc(p.name)}</b> ${p.pinned?'📌':''}<br>${esc(p.text)}<br><small>${when(p.at?.toDate?.()||Date.now())}</small> ${isAdmin?`<button data-pin="${p.id}">Pin</button><button data-del="${p.id}">Delete</button>`:''}</div>`).join('')||'<p>No posts yet. Be the first.</p>') +
+   `<textarea id="newpost" rows="3" placeholder="Ask a question or share a tip (text only)..."></textarea><button id="postbtn">Post</button>`;
+  wire();
+  $('postbtn').onclick = async ()=>{
+   const text = $('newpost').value.trim();
+   if(!text) return;
+   const open = (await db.collection('quizzes').get()).docs.some(d=>{const q=d.data(); return !(q.opens>Date.now()) && !(q.closes && q.closes<Date.now())});
+   if(open && !isAdmin) return showMsg('Posting is paused while a challenge is open.');
+   await db.collection('discussions').add({subject, level, text, name: auth.currentUser.displayName||'Student', uid: auth.currentUser.uid, at: firebase.firestore.FieldValue.serverTimestamp(), pinned:false});
+   discussion(subject);
+  };
+  app.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>db.collection('discussions').doc(b.dataset.pin).update({pinned:true}).then(()=>discussion(subject)));
+  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Delete?'))db.collection('discussions').doc(b.dataset.del).delete().then(()=>discussion(subject))});
+ } catch(e) {
+  app.innerHTML = bar('study') + `<h1>💬 Class discussion</h1><div class="box">Discussion is not available yet. Please try again later.</div>`;
+  wire();
+ }
+}
+
+auth.onAuthStateChanged(async u=>{
+ clearInterval(tick); pages=[];
+ if(!u)return login();
+ try{isAdmin=(await db.collection('admins').doc(u.uid).get()).exists}catch(e){isAdmin=false}
+ if(!isAdmin)db.collection('students').doc(u.uid).set({name:u.displayName||newName||u.email,email:u.email,...(newLevel?{level:newLevel}:{})},{merge:true}).catch(()=>{});
+ newLevel='';
+ try{(await db.collection('avatars').get()).forEach(x=>{hues[x.id]=x.data().hue;if(x.data().teacher)staff[x.id]=true});if(isAdmin){staff[u.uid]=true;await db.collection('avatars').doc(u.uid).set({teacher:true},{merge:true})}}catch(e){}
+ home().catch(fail);
+});
+</script></body></html>
