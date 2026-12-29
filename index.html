@@ -6,7 +6,7 @@
 <style>
 :root{--bg:#eef1f4;--card:#fff;--fg:#111;--line:#dadce0;--blue:#35536f;color-scheme:light}
 :root[data-theme="dark"]{--bg:#0e1621;--card:#17212b;--fg:#f5f5f5;--line:#2b3947;color-scheme:dark}
-body{font:16px/1.45 Roboto,system-ui,sans-serif;max-width:36rem;margin:auto;padding:.75rem .75rem 5.5rem;color:var(--fg);background:var(--bg);box-sizing:border-box}
+body{font:16px/1.45 Inter,Roboto,system-ui,sans-serif;max-width:36rem;margin:auto;padding:.75rem .75rem 5.5rem;color:var(--fg);background:var(--bg);box-sizing:border-box}
 main{background:var(--card);border-radius:14px;padding:1rem}
 h1{font-size:1.4rem;margin:.6rem 0}
 input,textarea,button{font:inherit;padding:.75rem;margin:.3rem 0;box-sizing:border-box;border-radius:10px}
@@ -54,6 +54,12 @@ main:has(.spin){background:none}
 .drawer #logout{color:#d93a30;font-weight:700;padding-left:1.7rem}.drawer #shut{width:auto;color:#fff;padding:0;float:right}
 .clk{animation:ring 1s ease-in-out infinite;flex:none}@keyframes ring{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}@media(prefers-reduced-motion:reduce){.clk{animation:none}}
 .wide{display:flex;width:100%;gap:.8rem;align-items:center;text-align:left;background:var(--card);color:var(--fg);border:1px solid var(--line);margin:.4rem 0}.wide small{display:block;color:#8a96a3}
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Poppins:wght@600;700&display=swap">
+<style>h1,h2,h3,.head b,.stat b,#timer,.big{font-family:Poppins,Inter,sans-serif}
+#ibar{display:flex;justify-content:flex-end;align-items:center;gap:.3rem;margin:0 0 .4rem}#ibar[hidden]{display:none}#ibar button{margin:0;width:auto;font-size:.8rem;padding:.35rem .7rem}#ibar #nope{background:none;color:var(--fg)}
+.nav button{font-size:.7rem;padding:.45rem 0}.nav span{display:block;font-size:1.2rem;line-height:1.5}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}.stat{border:1px solid var(--line);border-radius:12px;padding:.6rem;text-align:center;font-size:.8rem}.stat b{display:block;font-size:1.5rem;color:var(--blue)}
+.past{display:flex;align-items:center;gap:.6rem}.past div{flex:1;min-width:0}.past button{margin:0;padding:.4rem .7rem;font-size:.8rem}
 </style></head><body><button id="theme" aria-label="Switch light or dark theme"></button>
 <script>
 (()=>{const b=document.getElementById('theme');let t;try{t=localStorage.getItem('theme')}catch(e){}
@@ -61,15 +67,17 @@ const set=v=>{t=v;document.documentElement.dataset.theme=v;b.textContent=v==='da
 set(t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 b.onclick=()=>{set(t==='dark'?'light':'dark');try{localStorage.setItem('theme',t)}catch(e){}};})();
 </script>
-<button id="install" style="display:block;width:100%;margin:0 0 .6rem" hidden>📲 Install app</button>
+<div id="ibar" hidden><button id="install">📲 Install app</button><button id="nope" aria-label="Hide install button">✕</button></div>
 <script>
-(()=>{const b=document.getElementById('install');let ask;
+(()=>{const b=document.getElementById('install'),w=document.getElementById('ibar');let ask,off;
+try{off=!!localStorage.getItem('noinstall')}catch(e){}
+document.getElementById('nope').onclick=()=>{off=true;w.hidden=true;try{localStorage.setItem('noinstall','1')}catch(e){}};
 const save=v=>{try{v?localStorage.setItem('installed','1'):localStorage.removeItem('installed')}catch(e){}};
-const done=()=>{save(true);b.hidden=true};
+const done=()=>{save(true);w.hidden=true};
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){done();return}
 let had;try{had=localStorage.getItem('installed')}catch(e){}
-b.hidden=!!had;
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;save(false);b.hidden=false});
+w.hidden=off||!!had;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;save(false);w.hidden=off});
 addEventListener('appinstalled',done);
 b.onclick=async()=>{
  if(ask){ask.prompt();const c=await ask.userChoice;ask=null;if(c.outcome==='accepted')done();return}
@@ -180,7 +188,7 @@ const bar=(on='')=>{
  const tabs=isAdmin?[['home','Home'],['quizzes','Challenges'],['study','Study corner'],['students','Students'],['rank','Rankings']]:[['home','Home'],['quizzes','Challenges'],['study','Study corner'],['rank','Rankings'],['mine','Profile']];
  const link=(k,i,t)=>`<button class="item ${k===on?'on':''}" ${SEC[k]?'data-sec':'data-tab'}="${k}">${i} &nbsp;${t}</button>`;
  const name=auth.currentUser.displayName||newName||auth.currentUser.email;
- return `<div class="head"><button id="burger" aria-label="Menu">≡</button><b>QuizNest</b></div><div class="drawer" id="drawer" hidden><div class="who"><button id="shut" aria-label="Close menu">✕</button>${av(name,auth.currentUser.uid)}<h2>${esc(name)}</h2><small>${isAdmin?'Teacher':'Student'}</small></div>${link('home','🏠','Home')}<h3>STUDY</h3>${link('study','🎒','Study corner')}${Object.entries(SEC).map(([k,[i,t]])=>link(k,i,t)).join('')}<h3>COMPETE</h3>${link('quizzes','🎯','Challenges')}${link('rank','🏆','Rankings')}<h3>${isAdmin?'TEACHER':'ME'}</h3>${isAdmin?link('new','➕','New challenge')+link('students','👥','Students'):link('mine','👤','My profile')}<button class="item" id="dm">🌓 &nbsp;Dark mode</button><button id="logout">↪ Log out</button></div><nav class="nav">${tabs.map(([k,t])=>`<button data-tab="${k}" class="${k===on?'on':''}">${t}</button>`).join('')}</nav>`};
+ return `<div class="head"><button id="burger" aria-label="Menu">≡</button><b>QuizNest</b></div><div class="drawer" id="drawer" hidden><div class="who"><button id="shut" aria-label="Close menu">✕</button>${av(name,auth.currentUser.uid)}<h2>${esc(name)}</h2><small>${isAdmin?'Teacher':'Student'}</small></div>${link('home','🏠','Home')}<h3>STUDY</h3>${link('study','🎒','Study corner')}${Object.entries(SEC).map(([k,[i,t]])=>link(k,i,t)).join('')}<h3>COMPETE</h3>${link('quizzes','🎯','Challenges')}${link('rank','🏆','Rankings')}<h3>${isAdmin?'TEACHER':'ME'}</h3>${isAdmin?link('new','➕','New challenge')+link('students','👥','Students'):link('mine','👤','My profile')}<button class="item" id="dm">🌓 &nbsp;Dark mode</button><button id="logout">↪ Log out</button></div><nav class="nav">${tabs.map(([k,t])=>`<button data-tab="${k}" class="${k===on?'on':''}"><span aria-hidden="true">${{home:'🏠',quizzes:'🎯',study:'🎒',students:'👥',rank:'🏆',mine:'👤'}[k]}</span>${t}</button>`).join('')}</nav>`};
 const wire=()=>{
  clearInterval(tick); scrollTo(0,0);
  app.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>section(b.dataset.sec).catch(fail));
@@ -253,8 +261,8 @@ async function mine(){
  const got=t=>{const l=mat.docs.filter(d=>d.data().type===t);return pct(l.filter(d=>done[d.id]).length,l.length)};
  let quiet; try{quiet=localStorage.getItem('quiet')}catch(e){}
  at('me',mine);
- app.innerHTML=bar('mine')+`<div class="row">${av(name,uid)}<h1>${esc(name)}</h1></div><div class="box">Rank <b>${rank}</b> · Total <b>${sum('score')}</b><br>Challenges <b>${my.length}</b> · Average <b>${pct(sum('score'),sum('total'))}%</b></div><h2>Study progress</h2>${meter('Notes read',got('notes'))}${meter('Videos watched',got('videos'))}<h2>Weak subjects first</h2>${Object.entries(sub).map(([k,[a,b]])=>[k,pct(a,b)]).sort((a,b)=>a[1]-b[1]).map(x=>meter(...x)).join('')||'<p>No results yet.</p>'}<h2>Past challenges</h2>`+
- (my.map(r=>`<div class="card"><b>${esc(r.title)}</b><br>${r.score}/${r.total}<br><button data-rev="${r.quiz}">My result</button></div>`).join('')||'<p>No results yet.</p>')+
+ app.innerHTML=bar('mine')+`<div class="row">${av(name,uid)}<h1>${esc(name)}</h1></div><div class="stats">${[['Rank',rank],['Total',sum('score')],['Challenges',my.length],['Average',pct(sum('score'),sum('total'))+'%']].map(([a,v])=>`<div class="stat"><b>${v}</b>${a}</div>`).join('')}</div><h2>Study progress</h2>${meter('Notes read',got('notes'))}${meter('Videos watched',got('videos'))}<h2>Weak subjects first</h2>${Object.entries(sub).map(([k,[a,b]])=>[k,pct(a,b)]).sort((a,b)=>a[1]-b[1]).map(x=>meter(...x)).join('')||'<p>No results yet.</p>'}<h2>Past challenges</h2>`+
+ (my.map(r=>`<div class="card past"><div><b>${esc(r.title)}</b><br>${r.score}/${r.total}</div><button data-rev="${r.quiz}">My result</button></div>`).join('')||'<p>No results yet.</p>')+
  `<h2>Settings</h2><button id="snd">Sound: ${quiet?'off':'on'}</button><button id="pw">Change password</button><p>Avatar colour</p>${[0,30,130,210,270,330].map(h=>`<button data-hue="${h}" aria-label="Colour ${h}" style="background:hsl(${h},45%,40%);width:3rem;height:3rem"></button>`).join('')}`;
  wire();
  $('snd').onclick=()=>{quiet=!quiet;try{quiet?localStorage.setItem('quiet','1'):localStorage.removeItem('quiet')}catch(e){}$('snd').textContent='Sound: '+(quiet?'off':'on')};
