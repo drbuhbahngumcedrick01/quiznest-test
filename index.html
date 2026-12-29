@@ -63,6 +63,7 @@ main:has(.spin){background:none}
 .auth{max-width:420px;margin:1.5rem auto;text-align:center}.auth .logo{font-size:3.5rem}.auth .card{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem}
 .pw{position:relative}.pw button{position:absolute;right:.3rem;top:.45rem;margin:0;padding:.4rem .6rem;background:none;color:var(--blue)}.auth select{width:100%;font:inherit;padding:.75rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
 .auth .go{width:100%}.auth .go:disabled{opacity:.6}.auth .link{background:none;color:var(--blue);padding:.4rem 0}#msg{color:#d93a30;min-height:1.2em;margin:.3rem 0}
+#qbox{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.mark{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:.1;font-weight:700;font-size:1.1rem;line-height:4;transform:rotate(-12deg);word-spacing:1rem}
 </style></head><body><button id="theme" aria-label="Switch light or dark theme"></button>
 <script>
 (()=>{const b=document.getElementById('theme');let t;try{t=localStorage.getItem('theme')}catch(e){}
@@ -382,22 +383,25 @@ async function students(){
 async function results(d){
  const key=(await db.collection('keys').doc(d.id).get()).data().a, qs=d.data().qs;
  const rows=(await db.collection('attempts').where('quiz','==',d.id).get()).docs.map(x=>x.data());
+ const exits={}; for(const r of rows){try{exits[r.uid]=(((await db.collection('progress').doc(r.uid).get()).data()||{}).exits||{})[d.id]}catch(e){}}
  at('res'+d.id,()=>results(d));
- app.innerHTML=bar()+`<h1>${esc(d.data().title)}</h1>`+(rows.length?rows.map(r=>`<div class="card">${esc(r.name)}: <b>${mark(r.ans,key)} / ${key.length}</b>${r.done?'':' (not submitted)'}</div>`).join(''):'<p>No attempts yet.</p>')+(rows.length?'<h2>Most-failed questions</h2>'+qs.map((x,i)=>[x.q,Math.round(100*rows.filter(r=>r.ans[i]!==key[i]).length/rows.length)]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>meter(...x)).join(''):'');
+ app.innerHTML=bar()+`<h1>${esc(d.data().title)}</h1>`+(rows.length?rows.map(r=>`<div class="card">${esc(r.name)}: <b>${mark(r.ans,key)} / ${key.length}</b>${r.done?'':' (not submitted)'}${exits[r.uid]?`<br><small>Left ${exits[r.uid].n} time(s), ${exits[r.uid].secs} seconds away</small>`:''}</div>`).join(''):'<p>No attempts yet.</p>')+(rows.length?'<h2>Most-failed questions</h2>'+qs.map((x,i)=>[x.q,Math.round(100*rows.filter(r=>r.ans[i]!==key[i]).length/rows.length)]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>meter(...x)).join(''):'');
  wire();
 }
 
+const MAX=4;
+const mix=(n,seed)=>{let h=0;for(const c of seed)h=(h*31+c.charCodeAt(0))>>>0;const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){h=(Math.imul(h,1664525)+1013904223)>>>0;const j=(h>>>16)%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 async function open(d){
  const quiz=d.data(), uid=auth.currentUser.uid, ref=db.collection('attempts').doc(d.id+'_'+uid);
  let snap=await ref.get();
  if(!snap.exists){
   if(quiz.opens&&Date.now()<quiz.opens)return alert('This challenge opens on '+when(quiz.opens));
   if(quiz.closes&&Date.now()>quiz.closes)return alert("You didn't take this challenge and it is now closed.");
-  if(!confirm(`You have ${quiz.mins} minutes and one attempt. Start now?`))return;
+  if(!confirm(`You have ${quiz.mins} minutes and one attempt. Leaving the challenge is recorded, and the ${MAX}th time submits it. Start now?`))return;
   await ref.set({quiz:d.id,uid,name:auth.currentUser.displayName||newName||auth.currentUser.email,start:firebase.firestore.FieldValue.serverTimestamp(),done:false,ans:{}});
   snap=await ref.get();
  }
- const at=snap.data(), end=Math.min(at.start.toMillis()+quiz.mins*60000, quiz.closes||Infinity), ans=at.ans;
+ const att=snap.data(), end=Math.min(att.start.toMillis()+quiz.mins*60000, quiz.closes||Infinity), ans=att.ans;
  let sent=false;
  const finish=async()=>{
   if(sent)return; sent=true; clearInterval(tick);
@@ -432,15 +436,29 @@ async function open(d){
   const only=$('only'); if(only){let on=false; only.onclick=()=>{on=!on; app.querySelectorAll('[data-ok="1"]').forEach(c=>c.hidden=on); only.textContent=on?'Show all questions':'Show failed only'}}
   }
  };
- if(at.done)return score();
+ if(att.done)return score();
  if(Date.now()>=end)return finish();
  let at_=0;
+ const order=mix(quiz.qs.length,uid+d.id);
+ const left_=(((await getProg()).exits||{})[d.id])||{n:0,secs:0};
+ if(!isAdmin&&left_.n>=MAX)return finish();
  const keys=['(',')','C','÷','7','8','9','×','4','5','6','-','1','2','3','+','0','.','='];
  at('take'+d.id,()=>open(d));
  app.innerHTML=`<div id="timer"></div><h2>${esc(quiz.title)}</h2><div id="qbox"></div><div id="calc" hidden><input id="cv" readonly aria-label="Calculator result">${keys.map(k=>`<button data-c="${k}">${k}</button>`).join('')}</div><div class="qbar"><select id="jump" aria-label="Question number">${quiz.qs.map((x,i)=>`<option value="${i}">${i+1}/${quiz.qs.length}</option>`).join('')}</select><button id="cb">Calc</button><button id="prev" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button><button id="send" class="red">Submit</button></div>`;
- const show=i=>{at_=Math.max(0,Math.min(quiz.qs.length-1,i)); const x=quiz.qs[at_]; $('jump').value=at_;
-  $('qbox').innerHTML=`<p><b>${at_+1}) ${esc(x.q)}</b></p>`+x.o.map((o,j)=>`<label class="opt ${ans[at_]===j?'sel':''}"><input type="radio" name="o" value="${j}" ${ans[at_]===j?'checked':''}> <b>${String.fromCharCode(65+j)}.</b> ${esc(o)}</label>`).join('');
-  $('qbox').querySelectorAll('input').forEach(r=>r.onchange=()=>{ans[at_]=+r.value; show(at_); ref.update({ans}).catch(()=>alert('That answer was not saved. Check your connection or the time.'))});
+ const show=i=>{at_=Math.max(0,Math.min(quiz.qs.length-1,i)); const qi=order[at_], x=quiz.qs[qi]; $('jump').value=at_;
+  const name=esc(auth.currentUser.displayName||newName||auth.currentUser.email);
+  $('qbox').innerHTML=`<p><b>${at_+1}) ${esc(x.q)}</b></p>`+mix(x.o.length,uid+d.id+qi).map((j,p)=>`<label class="opt ${ans[qi]===j?'sel':''}"><input type="radio" name="o" value="${j}" ${ans[qi]===j?'checked':''}> <b>${String.fromCharCode(65+p)}.</b> ${esc(x.o[j])}</label>`).join('')+`<div class="mark" aria-hidden="true">${(name+'  ').repeat(30)}</div>`;
+  $('qbox').querySelectorAll('input').forEach(r=>r.onchange=()=>{ans[qi]=+r.value; show(at_); ref.update({ans}).catch(()=>alert('That answer was not saved. Check your connection or the time.'))});
+ };
+ const save=()=>db.collection('progress').doc(uid).set({exits:{[d.id]:{n:left_.n,secs:left_.secs}}},{merge:true}).catch(()=>{});
+ let gone=0;
+ document.onvisibilitychange=()=>{
+  if(isAdmin||sent||!document.getElementById('timer'))return;
+  if(document.hidden){gone=Date.now();left_.n++;return save()}
+  if(!gone)return;
+  left_.secs+=Math.round((Date.now()-gone)/1000);gone=0;save();
+  if(left_.n>=MAX){alert('You left the challenge '+MAX+' times. Your answers are being submitted.');finish().catch(fail)}
+  else alert(`Warning ${left_.n}: do not leave the challenge. It submits automatically the ${MAX}th time you leave.`);
  };
  show(0);
  $('jump').onchange=e=>show(+e.target.value); $('prev').onclick=()=>show(at_-1); $('next').onclick=()=>show(at_+1);
