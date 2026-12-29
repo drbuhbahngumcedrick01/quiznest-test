@@ -232,10 +232,10 @@ async function home(){
 const left=t=>{const m=Math.max(0,Math.floor((t-Date.now())/1000));return `${Math.floor(m/86400)}d ${Math.floor(m/3600)%24}h ${Math.floor(m/60)%60}m ${m%60}s`};
 const status=q=>q.opens>Date.now()?'⏳ Opens in '+left(q.opens):q.closes?(q.closes>Date.now()?'⏱ Closes in '+left(q.closes):'🔒 Closed'):'Always open';
 const allScores=async()=>(await db.collection('scores').get()).docs.map(x=>x.data());
-let hues={};
+let hues={}, staff={};
 const av=(n,u)=>`<span class="av" style="background:hsl(${hues[u]??[...n].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360},45%,40%)">${esc(n.trim()[0]||'?').toUpperCase()}</span>`;
 const ring=p=>`<span class="ring" style="--p:${p}"><b>${p}%</b></span>`;
-const rows=(l,from=0)=>l.map((r,i)=>`<div class="row card ${r.uid===auth.currentUser.uid?'me':''}" data-n="${esc(r.name.toLowerCase())}"><b>${from+i+1}</b>${av(r.name,r.uid)}<span class="grow">${esc(r.name)}</span><b class="pill">${r.score}/${r.total}</b></div>`).join('');
+const rows=(l,from=0)=>l.map((r,i)=>`<div class="row card ${r.uid===auth.currentUser.uid?'me':''}" data-n="${esc(r.name.toLowerCase())}"><b>${place(l,r)}</b>${av(r.name,r.uid)}<span class="grow">${esc(r.name)}</span><b class="pill">${r.score}/${r.total}</b></div>`).join('');
 function board(title,sub,l,podium,again){
  at(podium?'rank':'board'+title,again);
  app.innerHTML=bar(podium?'rank':'quizzes')+`<h1>${esc(title)}</h1><p>${sub}</p><input id="find" placeholder="Search a name">`+(podium&&l.length>2?'<div class="row" style="align-items:flex-end;text-align:center">'+[1,0,2].map(i=>`<div class="grow box" style="padding-top:${i?.8:2}rem">${['🥇','🥈','🥉'][i]}<br>${esc(l[i].name)}<br><b>${l[i].score}</b></div>`).join('')+'</div>':'')+(rows(l)||'<p>No scores yet.</p>');
@@ -243,33 +243,39 @@ function board(title,sub,l,podium,again){
  $('find').oninput=e=>app.querySelectorAll('[data-n]').forEach(r=>r.style.display=r.dataset.n.includes(e.target.value.toLowerCase())?'':'none');
 }
 const best=l=>l.sort((a,b)=>b.score-a.score);
-async function rankings(days=0){
- const all={}; (await allScores()).filter(r=>!days||(r.at&&Date.now()-r.at.toMillis()<days*864e5)).forEach(r=>{const a=all[r.uid]||(all[r.uid]={uid:r.uid,name:r.name,score:0,total:0});a.score+=r.score;a.total+=r.total});
- const l=best(Object.values(all)); board('Rankings',l.length+' students',l,true,()=>rankings(days));
- app.querySelector('h1').insertAdjacentHTML('afterend','<div class="tabs">'+[[7,'This week'],[30,'This month'],[0,'All time']].map(([v,t])=>`<button data-days="${v}" class="${v===days?'':'off'}">${t}</button>`).join('')+'</div>');
- app.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>rankings(+b.dataset.days).catch(fail));
+const place=(l,r)=>1+l.filter(x=>x.score>r.score).length;
+const latest=(qz,sc)=>{const now=Date.now(), when=d=>{const q=d.data();return Math.max(q.opens||0,q.created||0)||Math.max(0,...sc.filter(r=>r.quiz===d.id&&r.at).map(r=>r.at.toMillis()))};
+ return qz.docs.filter(d=>!(d.data().opens>now)).sort((a,b)=>when(b)-when(a))};
+async function rankings(id){
+ const [qz,sc]=await Promise.all([db.collection('quizzes').get(),allScores()]), list=latest(qz,sc), d=list.find(x=>x.id===id)||list[0];
+ if(!d){at('rank',rankings);app.innerHTML=bar('rank')+'<h1>Rankings</h1><p>No challenge has opened yet.</p>';return wire()}
+ const uid=auth.currentUser.uid, q=d.data(), l=best(sc.filter(r=>r.quiz===d.id&&!staff[r.uid])), me=l.find(r=>r.uid===uid), open=!(q.closes&&q.closes<Date.now());
+ board('Rankings',esc(q.title)+' · '+l.length+' participants',l,true,()=>rankings(d.id));
+ app.querySelector('h1').insertAdjacentHTML('afterend',`<select id="pick" aria-label="Challenge" style="width:100%;font:inherit;padding:.6rem;border-radius:10px">${list.map(x=>`<option value="${x.id}" ${x.id===d.id?'selected':''}>${esc(x.data().title)}</option>`).join('')}</select>`+(isAdmin?'':`<div class="box" style="background:#35536f26">${me?`Your rank: <b>${place(l,me)} of ${l.length}</b> · Score <b>${me.score}/${me.total}</b>`:'You have no score for this challenge yet.'+(open?'<br><button data-tab="quizzes">Go to challenges</button>':'')}</div>`));
+ $('pick').onchange=e=>rankings(e.target.value).catch(fail);
+ app.querySelectorAll('[data-tab="quizzes"]').forEach(b=>b.onclick=()=>challenges().catch(fail));
 }
 async function ranking(d){
- const l=best((await allScores()).filter(r=>r.quiz===d.id)); board(d.data().title,l.length+' participants',l,false,()=>ranking(d));
+ const l=best((await allScores()).filter(r=>r.quiz===d.id&&!staff[r.uid])); board(d.data().title,l.length+' participants',l,false,()=>ranking(d));
 }
 
 const meter=(n,p)=>`<p style="margin:.5rem 0">${esc(n)}: <b>${p}%</b><br><progress max="100" value="${p}" style="width:100%"></progress></p>`;
 async function mine(){
  const uid=auth.currentUser.uid, name=auth.currentUser.displayName||newName||auth.currentUser.email;
  const [all,qz,mat,done]=await Promise.all([allScores(),db.collection('quizzes').get(),db.collection('materials').get(),getDone()]);
- const my=all.filter(r=>r.uid===uid), tot={}; all.forEach(r=>tot[r.uid]=(tot[r.uid]||0)+r.score);
- const rank=my.length?'#'+(1+Object.values(tot).filter(v=>v>tot[uid]).length):'–';
+ const my=all.filter(r=>r.uid===uid), inQ=id=>all.filter(r=>r.quiz===id&&!staff[r.uid]), newest=latest(qz,all)[0];
+ const mineNew=newest&&my.find(r=>r.quiz===newest.id), rank=mineNew?'#'+place(inQ(newest.id),mineNew):'–';
  const pct=(a,b)=>b?Math.round(100*a/b):0, sum=k=>my.reduce((a,r)=>a+r[k],0), sub={};
  my.forEach(r=>{const d=qz.docs.find(x=>x.id===r.quiz), k=(d&&d.data().subject)||'General', v=sub[k]||(sub[k]=[0,0]);v[0]+=r.score;v[1]+=r.total});
  const got=t=>{const l=mat.docs.filter(d=>d.data().type===t);return pct(l.filter(d=>done[d.id]).length,l.length)};
  let quiet; try{quiet=localStorage.getItem('quiet')}catch(e){}
  at('me',mine);
- app.innerHTML=bar('mine')+`<div class="row">${av(name,uid)}<h1>${esc(name)}</h1></div><div class="stats">${[['Rank',rank],['Total',sum('score')],['Challenges',my.length],['Average',pct(sum('score'),sum('total'))+'%']].map(([a,v])=>`<div class="stat"><b>${v}</b>${a}</div>`).join('')}</div><h2>Study progress</h2>${meter('Notes read',got('notes'))}${meter('Videos watched',got('videos'))}<h2>Weak subjects first</h2>${Object.entries(sub).map(([k,[a,b]])=>[k,pct(a,b)]).sort((a,b)=>a[1]-b[1]).map(x=>meter(...x)).join('')||'<p>No results yet.</p>'}<h2>Past challenges</h2>`+
- (my.map(r=>`<div class="card past"><div><b>${esc(r.title)}</b><br>${r.score}/${r.total}</div><button data-rev="${r.quiz}">My result</button></div>`).join('')||'<p>No results yet.</p>')+
+ app.innerHTML=bar('mine')+`<div class="row">${av(name,uid)}<h1>${esc(name)}</h1></div><div class="stats">${[['Latest rank',rank],['Total',sum('score')],['Challenges',my.length],['Average',pct(sum('score'),sum('total'))+'%']].map(([a,v])=>`<div class="stat"><b>${v}</b>${a}</div>`).join('')}</div><h2>Study progress</h2>${meter('Notes read',got('notes'))}${meter('Videos watched',got('videos'))}<h2>Weak subjects first</h2>${Object.entries(sub).map(([k,[a,b]])=>[k,pct(a,b)]).sort((a,b)=>a[1]-b[1]).map(x=>meter(...x)).join('')||'<p>No results yet.</p>'}<h2>Past challenges</h2>`+
+ (my.map(r=>`<div class="card past"><div><b>${esc(r.title)}</b><br>${r.score}/${r.total} · Rank ${place(inQ(r.quiz),r)} of ${inQ(r.quiz).length}</div><button data-rev="${r.quiz}">My result</button></div>`).join('')||'<p>No results yet.</p>')+
  `<h2>Settings</h2><button id="snd">Sound: ${quiet?'off':'on'}</button><button id="pw">Change password</button><p>Avatar colour</p>${[0,30,130,210,270,330].map(h=>`<button data-hue="${h}" aria-label="Colour ${h}" style="background:hsl(${h},45%,40%);width:3rem;height:3rem"></button>`).join('')}`;
  wire();
  $('snd').onclick=()=>{quiet=!quiet;try{quiet?localStorage.setItem('quiet','1'):localStorage.removeItem('quiet')}catch(e){}$('snd').textContent='Sound: '+(quiet?'off':'on')};
- app.querySelectorAll('[data-hue]').forEach(b=>b.onclick=()=>db.collection('avatars').doc(uid).set({hue:+b.dataset.hue}).then(()=>{hues[uid]=+b.dataset.hue;return mine()}).catch(fail));
+ app.querySelectorAll('[data-hue]').forEach(b=>b.onclick=()=>db.collection('avatars').doc(uid).set({hue:+b.dataset.hue},{merge:true}).then(()=>{hues[uid]=+b.dataset.hue;return mine()}).catch(fail));
  $('pw').onclick=()=>auth.sendPasswordResetEmail(auth.currentUser.email).then(()=>alert('Check your email (and spam) for a link to change your password.')).catch(fail);
  app.querySelectorAll('[data-rev]').forEach(b=>b.onclick=async()=>{
   try{const d=await db.collection('quizzes').doc(b.dataset.rev).get(); if(!d.exists)return alert('This challenge has been deleted.'); await open(d)}catch(e){fail(e)}
@@ -350,7 +356,7 @@ function create(){
   const opens=$('opens').value?new Date($('opens').value).getTime():0, closes=$('closes').value?new Date($('closes').value).getTime():0;
   if(closes&&closes<=Math.max(opens,Date.now()))return alert('The closing time must be in the future and after the opening time.');
   const ref=db.collection('quizzes').doc(), batch=db.batch();
-  batch.set(ref,{title,subject:$('subject').value.trim(),mins,opens,closes,qs:blocks.map(b=>({q:b[0],o:b.slice(1).map(o=>o.replace(/^\*/,''))}))});
+  batch.set(ref,{created:Date.now(),title,subject:$('subject').value.trim(),mins,opens,closes,qs:blocks.map(b=>({q:b[0],o:b.slice(1).map(o=>o.replace(/^\*/,''))}))});
   batch.set(db.collection('keys').doc(ref.id),{a:blocks.map(b=>b.slice(1).findIndex(o=>o[0]==='*')),m:Object.assign({},blocks.map(b=>b.slice(1).findIndex(o=>o[0]==='*'))),e:why});
   await batch.commit().then(challenges).catch(fail);
  };
@@ -450,7 +456,7 @@ auth.onAuthStateChanged(async u=>{
  try{isAdmin=(await db.collection('admins').doc(u.uid).get()).exists}catch(e){isAdmin=false}
  if(!isAdmin)db.collection('students').doc(u.uid).set({name:u.displayName||newName||u.email,email:u.email,...(newLevel?{level:newLevel}:{})},{merge:true}).catch(()=>{});
  newLevel='';
- try{(await db.collection('avatars').get()).forEach(x=>hues[x.id]=x.data().hue)}catch(e){}
+ try{(await db.collection('avatars').get()).forEach(x=>{hues[x.id]=x.data().hue;if(x.data().teacher)staff[x.id]=true});if(isAdmin){staff[u.uid]=true;await db.collection('avatars').doc(u.uid).set({teacher:true},{merge:true})}}catch(e){}
  home().catch(fail);
 });
 </script></body></html>
