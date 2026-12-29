@@ -4,47 +4,71 @@
 <title>QuizNest</title>
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#35536f">
 <style>
-:root{--bg:#f6f8fa;--card:#fff;--fg:#1a1a1a;--muted:#6b7682;--line:#e8eaed;--blue:#35536f;--soft:#35536f14;color-scheme:light}
-:root[data-theme="dark"]{--bg:#0f1419;--card:#1a2332;--fg:#f0f0f0;--muted:#8a96a3;--line:#2a3545;--soft:#35536f33;color-scheme:dark}
-*{box-sizing:border-box}
-body{font:15.5px/1.5 Inter,system-ui,sans-serif;max-width:28rem;margin:0 auto;padding:0 1rem 6.5rem;color:var(--fg);background:var(--bg)}
-main{background:transparent;padding:0}
-h1{font-family:Poppins,Inter,sans-serif;font-size:1.55rem;font-weight:700;margin:1.2rem 0 .6rem}
-h2{font-family:Poppins,Inter,sans-serif;font-size:1.15rem;margin:1.4rem 0 .5rem}
-input,textarea,button,select{font:inherit;border-radius:12px}
-input,textarea,select{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:.8rem 1rem;width:100%;margin:.3rem 0}
-button{border:0;background:var(--blue);color:#fff;font-weight:600;padding:.75rem 1.1rem;cursor:pointer;margin:.3rem .3rem .3rem 0}
-button:active{transform:scale(.98)}
-.soft-card{background:var(--card);border-radius:16px;padding:1rem;margin:.6rem 0;box-shadow:0 1px 3px #0001}
-.wide{display:flex;align-items:center;gap:1rem;background:var(--card);border-radius:16px;padding:1rem;margin:.5rem 0;box-shadow:0 1px 3px #0001;text-align:left;color:var(--fg);width:100%;border:0}
-.wide small{display:block;color:var(--muted);font-size:.85rem}
-.nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);z-index:10;padding:.4rem 0 env(safe-area-inset-bottom);box-shadow:0 -2px 12px #0001}
-.nav button{flex:1;margin:0;padding:.5rem 0;background:none;color:var(--muted);font-size:.7rem;border-radius:12px;font-weight:500}
-.nav button.on{color:var(--blue);background:var(--soft);font-weight:700}
-.nav span{display:block;font-size:1.35rem;line-height:1.4;margin-bottom:.1rem}
-.spin{width:48px;height:48px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--blue);animation:turn .7s linear infinite;position:fixed;top:50%;left:50%;margin:-24px 0 0 -24px}
+:root{--bg:#eef1f4;--card:#fff;--fg:#111;--line:#dadce0;--blue:#35536f;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0e1621;--card:#17212b;--fg:#f5f5f5;--line:#2b3947;color-scheme:dark}
+body{font:16px/1.45 Inter,Roboto,system-ui,sans-serif;max-width:36rem;margin:auto;padding:.75rem .75rem 5.5rem;color:var(--fg);background:var(--bg);box-sizing:border-box}
+main{background:var(--card);border-radius:14px;padding:1rem}
+h1{font-size:1.4rem;margin:.6rem 0}
+input,textarea,button{font:inherit;padding:.75rem;margin:.3rem 0;box-sizing:border-box;border-radius:10px}
+input,textarea{border:1px solid var(--line);background:var(--card);color:var(--fg)}
+input:focus,textarea:focus{outline:2px solid var(--blue)}
+input:not([type=radio]),textarea{width:100%}
+input[type=radio]{accent-color:var(--blue)}
+button{border:0;background:var(--blue);color:#fff;font-weight:500;cursor:pointer;margin-right:.3rem}
+button:active{opacity:.75}
+#home,#logout{background:none;color:var(--blue)}
+#send,#saveq,#in,#up{width:100%}
+.tabs{display:flex;font-size:.85rem;border-bottom:1px solid var(--line);margin:.5rem 0}
+.tabs button{flex:1;margin:0;background:none;color:var(--blue);border-radius:0;border-bottom:3px solid var(--blue)}
+.tabs button.off{color:#8a96a3;border-color:transparent}
+.card{border-bottom:1px solid var(--line);padding:.8rem 0}
+label{display:block;padding:.6rem;border-radius:10px}
+#timer{position:sticky;top:0;background:var(--blue);color:#fff;border-radius:10px;padding:.6rem;text-align:center}
+h2{font-size:1.1rem;margin:1.2rem 0 .5rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.tile{background:var(--bg);border-radius:12px;padding:.8rem;display:flex;flex-direction:column;gap:.2rem}
+.tile{border:0;margin:0;color:var(--fg);align-items:flex-start;text-align:left}
+.tile span{font-size:1.8rem}.tile small{color:#8a96a3}
+.spin{width:56px;height:56px;border-radius:50%;border:6px solid var(--line);border-top-color:var(--blue);animation:turn .8s linear infinite;position:fixed;top:calc(50% - 28px);left:calc(50% - 28px)}
 @keyframes turn{to{transform:rotate(360deg)}}
-.ring{width:3.6rem;height:3.6rem;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#2a7047 calc(var(--p)*1%),var(--line) 0)}
-.ring b{width:2.9rem;height:2.9rem;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:.85rem}
-.av{width:2.4rem;height:2.4rem;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none;font-size:.9rem}
-.pill{background:var(--soft);color:var(--blue);border-radius:2rem;padding:.25rem .7rem;font-size:.75rem;font-weight:600}
-.box{background:var(--card);border-radius:16px;padding:1rem;margin:.6rem 0;box-shadow:0 1px 3px #0001}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
-.stat{background:var(--card);border-radius:16px;padding:.8rem;text-align:center;box-shadow:0 1px 3px #0001}
-.stat b{display:block;font-size:1.4rem;color:var(--blue);font-family:Poppins}
-.drawer{position:fixed;top:0;bottom:0;left:0;width:min(82%,20rem);background:var(--card);z-index:12;overflow:auto;transform:translateX(-100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);box-shadow:4px 0 20px #0003}
+main:has(.spin){background:none}
+#theme{position:fixed;top:4.5rem;right:.9rem;z-index:5;width:2.8rem;height:2.8rem;padding:0;margin:0;border-radius:50%;background:var(--bg);border:1px solid var(--line);font-size:1.3rem}
+.head{display:flex;align-items:center;gap:.6rem}.head button{margin:0}
+.nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);z-index:6;padding-bottom:env(safe-area-inset-bottom,0)}
+.nav button{flex:1;margin:0;padding:.45rem 0;background:none;color:#6b7682;font-size:.7rem;border-radius:12px;transition:background .15s;-webkit-tap-highlight-color:transparent}
+.nav button.on{color:var(--fg);font-weight:700;background:#35536f22}
+.nav button span{display:block;font-size:1.2rem;line-height:1.5}
+.drawer{position:fixed;top:0;bottom:0;left:0;width:min(80%,18rem);background:var(--card);z-index:9;overflow:auto;padding:0 0 1rem;transform:translateX(-100%);transition:transform .25s ease;box-shadow:2px 0 12px #0004}
 .drawer.open{transform:translateX(0)}
-.overlay{position:fixed;inset:0;background:#0007;z-index:11;opacity:0;pointer-events:none;transition:opacity .28s}
+.overlay{position:fixed;inset:0;background:#0006;z-index:8;opacity:0;pointer-events:none;transition:opacity .25s}
 .overlay.on{opacity:1;pointer-events:auto}
-.head{display:flex;align-items:center;gap:.6rem;padding:.4rem 0}
-.head button{background:none;color:var(--fg);padding:.4rem .6rem;margin:0}
-.card{background:var(--card);border-radius:14px;padding:.9rem;margin:.5rem 0;box-shadow:0 1px 2px #0001}
-.qbar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:.4rem;background:var(--card);padding:.6rem;border-top:1px solid var(--line);z-index:9}
-.opt{border:1.5px solid var(--line);border-radius:12px;margin:.4rem 0;padding:.7rem;background:var(--card)}
-.opt.sel{border-color:var(--blue);background:var(--soft)}
-</style>
-<style>
-h1,h2,h3{font-family:Poppins,Inter,sans-serif}
+.drawer button{display:block;width:100%;text-align:left;background:none;color:var(--fg);margin:0}
+.box{border:1px solid var(--line);border-radius:12px;padding:.8rem;margin:.6rem 0}.big{font-size:2rem;font-weight:700;color:#b3261e}
+#theme{display:none}#install{font-size:.85rem;padding:.4rem}#burger{padding:.3rem .8rem}
+.row{display:flex;align-items:center;gap:.6rem;margin:.4rem 0;flex-wrap:wrap}.row>.grow{flex:1;min-width:0}
+.ring{width:4.2rem;height:4.2rem;border-radius:50%;display:grid;place-items:center;flex:none;background:conic-gradient(#2a7047 calc(var(--p)*1%),var(--line) 0)}.ring b{width:3.5rem;height:3.5rem;border-radius:50%;background:var(--card);display:grid;place-items:center}
+.av{width:2.2rem;height:2.2rem;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+.pill{background:var(--blue);color:#fff;border-radius:2rem;padding:.3rem .8rem}
+.green{background:#2a7047}.red{background:#b3261e}.me{background:#35536f26}
+.qbar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:.3rem;justify-content:space-between;background:var(--card);padding:.5rem;border-top:1px solid var(--line)}.qbar button,.qbar select{margin:0;padding:.6rem .8rem}
+.opt{border:2px solid var(--line);margin:.5rem 0}.opt.sel{border-color:var(--blue);background:#35536f26}
+#calc{position:fixed;bottom:4.5rem;left:.75rem;right:.75rem;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.5rem;grid-template-columns:repeat(4,1fr);gap:.3rem;display:grid}#calc[hidden]{display:none}#calc input{grid-column:1/-1}#calc button{margin:0}
+.drawer{padding:0 0 1rem}.drawer .who{background:linear-gradient(135deg,#35536f,#5a4fa8);color:#fff;padding:1.6rem 1rem 1rem}.who .av{width:3.4rem;height:3.4rem;font-size:1.4rem;border:3px solid #fff}
+.drawer h3{font-size:.75rem;color:#8a96a3;margin:.5rem 0 0;padding:.5rem 1.4rem 0;border-top:1px solid var(--line)}
+.drawer .item{width:auto;min-width:85%;margin:0 .7rem;border-radius:2rem;padding:.6rem 1rem}.drawer .item.on{background:#35536f33;font-weight:700}
+.drawer #logout{color:#d93a30;font-weight:700;padding-left:1.7rem}.drawer #shut{width:auto;color:#fff;padding:0;float:right}
+.clk{animation:ring 1s ease-in-out infinite;flex:none}@keyframes ring{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}@media(prefers-reduced-motion:reduce){.clk{animation:none}}
+.wide{display:flex;width:100%;gap:.8rem;align-items:center;text-align:left;background:var(--card);color:var(--fg);border:1px solid var(--line);margin:.4rem 0}.wide small{display:block;color:#8a96a3}
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Poppins:wght@600;700&display=swap">
+<style>h1,h2,h3,.head b,.stat b,#timer,.big{font-family:Poppins,Inter,sans-serif}
+#ibar{display:flex;justify-content:flex-end;align-items:center;gap:.3rem;margin:0 0 .4rem}#ibar[hidden]{display:none}#ibar button{margin:0;width:auto;font-size:.8rem;padding:.35rem .7rem}#ibar #nope{background:none;color:var(--fg)}
+/* nav already styled above */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}.stat{border:1px solid var(--line);border-radius:12px;padding:.6rem;text-align:center;font-size:.8rem}.stat b{display:block;font-size:1.5rem;color:var(--blue)}
+.past{display:flex;align-items:center;gap:.6rem}.past div{flex:1;min-width:0}.past button{margin:0;padding:.4rem .7rem;font-size:.8rem}
+.auth{max-width:420px;margin:1.5rem auto;text-align:center}.auth .logo{font-size:3.5rem}.auth .card{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem}
+.pw{position:relative}.pw button{position:absolute;right:.3rem;top:.45rem;margin:0;padding:.4rem .6rem;background:none;color:var(--blue)}.auth select{width:100%;font:inherit;padding:.75rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.auth .go{width:100%}.auth .go:disabled{opacity:.6}.auth .link{background:none;color:var(--blue);padding:.4rem 0}#msg{color:#d93a30;min-height:1.2em;margin:.3rem 0}
+#qbox{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.mark{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:.1;font-weight:700;font-size:1.1rem;line-height:4;transform:rotate(-12deg);word-spacing:1rem}
 </style></head><body><button id="theme" aria-label="Switch light or dark theme"></button>
 <script>
 (()=>{const b=document.getElementById('theme');let t;try{t=localStorage.getItem('theme')}catch(e){}
@@ -146,9 +170,8 @@ async function planner(day=new Date().getDay()){
 async function study(){
  const prog=await getProg();
  at('study',study);
- app.innerHTML=bar('study')+'<h1>Study corner</h1><div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">'+
- Object.entries(SEC).map(([k,[i,t]])=>`<button class="soft-card" data-sec="${k}" style="text-align:left;background:var(--card);color:var(--fg)"><span style="font-size:2rem">${i}</span><br><b>${t}</b><br><small style="color:var(--muted)">${SUB[k]}</small></button>`).join('')+
- '</div><button class="wide" data-tab="plan"><span style="font-size:1.6rem">📅</span><div class="grow"><b>Study planner</b><small>Plan your week</small></div></button>'+(prog.last?'<h2>Continue</h2>'+lastCard(prog.last):'')+soon();
+ app.innerHTML=bar('study')+'<h1>Study corner</h1><div class="box" style="background:#35536f26"><b>Keep learning, one topic at a time</b><br><small>Pick up where you left off.</small></div>'+
+ Object.entries(SEC).map(([k,[i,t]])=>`<button class="wide" data-sec="${k}"><span style="font-size:1.8rem">${i}</span><div><b>${t}</b><small>${SUB[k]}</small></div></button>`).join('')+'<button class="wide" data-tab="plan"><span style="font-size:1.8rem">📅</span><div><b>Study planner</b><small>Plan your week</small></div></button>'+(prog.last?'<h2>Recently viewed</h2>'+lastCard(prog.last):'')+soon();
  wire();
 }
 const getDone=async()=>(await getProg()).done||{};
@@ -243,13 +266,15 @@ async function home(){
  const students=isAdmin?(await db.collection('students').get()).size:0;
  const timer=(t,end,col)=>`<div class="box" style="flex:1;margin:0"><small>${t}</small><div data-d="${end}" style="font-size:2.4rem;font-weight:700;color:${col}">0</div><small>days</small><div data-h="${end}" style="font-weight:700;color:${col}"></div><progress max="100" value="${Math.max(0,Math.min(100,Math.round(100*(now-start)/(end-start))))}" style="width:100%;accent-color:${col}"></progress></div>`;
  at('home',home);
- app.innerHTML=bar('home')+`<div class="soft-card" style="display:flex;align-items:center;gap:1rem">${av(name,uid)}<div class="grow"><small style="color:var(--muted)">Good ${h<12?'morning':h<17?'afternoon':'evening'},</small><h1 style="margin:.1rem 0">${esc(name)}</h1></div><div class="pill">🔥 ${streak(prog.days||{})}</div></div>`+
- (isAdmin?`<div class="soft-card">Students <b>${students}</b> · Challenges <b>${qs.size}</b></div>`:`<div class="soft-card" style="background:linear-gradient(135deg,#35536f,#5a4fa8);color:#fff"><b>${streak(prog.days||{})}-day streak</b><br><small>${(prog.days||{})[today()]?'Done for today.':'Study today to keep it going.'}</small></div>`)+
- `<div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">${timer('Practicals',prac,'#2f74d0')}${timer('Written',writ,'#7b55d6')}</div>`+
- `<div class="soft-card"><b>Today’s plan</b><br>${planTasks(cls,prog).filter(t=>t.day===new Date().getDay()).map(t=>`<div style="margin:.4rem 0">${esc(t.time||'')} ${esc(t.title)}</div>`).join('')||'Nothing planned today.'}<br><button data-tab="plan" style="background:none;color:var(--blue);padding:.4rem 0">Open planner →</button></div>`+
- (prog.last?lastCard(prog.last):'')+
- (Object.keys(subs).length?`<h2>Subject progress</h2>`+Object.entries(subs).map(([k,[a,b]])=>`<div class="soft-card" style="display:flex;align-items:center;gap:1rem"><div class="ring" style="--p:${Math.round(100*a/b)}"><b>${Math.round(100*a/b)}%</b></div><div><b>${esc(k)}</b><br><small>${a} of ${b} done</small></div></div>`).join(''):'')+
- `<div class="soft-card" style="text-align:center;font-style:italic">${QUOTES[day%QUOTES.length]}</div>`+soon();
+ app.innerHTML=bar('home')+`<div class="row">${av(name,uid)}<div class="grow"><small>Good ${h<12?'morning':h<17?'afternoon':'evening'},</small><h1 style="margin:0">${esc(name)} 👋</h1></div><svg class="clk" width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="13" cy="12" r="8" fill="#e8a317"/><circle cx="41" cy="12" r="8" fill="#e8a317"/><circle cx="27" cy="30" r="20" fill="#fff" stroke="#e8a317" stroke-width="5"/><path d="M27 19v11l8 5" fill="none" stroke="#35536f" stroke-width="4"/></svg></div>`+
+ (note[0]?`<div class="box">📢 ${esc(note[0].title)}</div>`:'')+
+ (isAdmin?`<div class="box">Students <b>${students}</b> · Challenges <b>${qs.size}</b> · Average <b>${Math.round(100*sc.reduce((a,r)=>a+r.score,0)/(sc.reduce((a,r)=>a+r.total,0)||1))}%</b></div><input id="ann" placeholder="Announcement (leave empty to remove)"><button id="post">Post announcement</button>`:`<div class="box" style="background:#e8821e26">🔥 <b>${streak(prog.days||{})}-day streak</b><br><small>${(prog.days||{})[today()]?'Done for today. Come back tomorrow.':'Study today to keep it going.'}</small></div>`)+
+ `<div class="row" style="align-items:stretch;flex-wrap:nowrap">${timer('🗓️ Practicals',prac,'#2f74d0')}${timer('✏️ Written exams',writ,'#7b55d6')}</div><p style="text-align:center"><b>Final Say</b></p>`+
+ openNow.map(d=>`<div class="box"><b>${esc(d.data().title)}</b><br><button data-tab="quizzes">Open challenges</button></div>`).join('')+
+ `<h2>Today's plan</h2>`+(planTasks(cls,prog).filter(t=>t.day===new Date().getDay()).map(t=>`<div class="box"><b>${esc(t.time||'')} ${esc(t.title)}</b>${(prog.planDone||{})[t.id]===today()?' ✓':''}</div>`).join('')||'<p>Nothing planned today.</p>')+'<button data-tab="plan">Open study planner</button>'+
+ (isAdmin?'':lastCard(prog.last)+(Object.keys(subs).length?'<h2>Subject progress</h2><div class="box">'+Object.entries(subs).map(([k,[a,b]])=>meter(k,Math.round(100*a/b))).join('')+'</div>':''))+
+ (c?`<button id="fc" class="box" style="width:100%;background:var(--bg);color:var(--fg)">🗂️ Flashcard of the hour<br><b>${esc(c.q)}</b><br><small>Tap to reveal</small></button>`:'')+
+ `<div class="box">💡 <i>${QUOTES[day%QUOTES.length]}</i></div>`+soon();
  wire();
  const run=()=>{app.querySelectorAll('[data-d]').forEach(e=>e.textContent=Math.floor(Math.max(0,e.dataset.d-Date.now())/864e5));
   app.querySelectorAll('[data-h]').forEach(e=>{const x=Math.floor(Math.max(0,e.dataset.h-Date.now())/1000), z=n=>String(n).padStart(2,'0');e.textContent=`${z(Math.floor(x/3600)%24)}h ${z(Math.floor(x/60)%60)}m ${z(x%60)}s`})};
@@ -440,9 +465,9 @@ async function open(d){
  let ac; const beep=f=>{try{if(localStorage.getItem('quiet'))return;ac=ac||new AudioContext();f.forEach((h,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=h;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start(ac.currentTime+i*.15);o.stop(ac.currentTime+i*.15+.14)})}catch(e){}};
  const score=async()=>{
   const mineNow=(await ref.get()).data(), final=mineNow.ans, total=quiz.qs.length;
-  const held=false; // students can see corrections immediately after submitting
+  const held=false; // allow immediate corrections after submit
   let k=null, n=0;
-  if(true)k=await db.collection('keys').doc(d.id).get().then(x=>x.data()).catch(()=>null);
+  k=await db.collection('keys').doc(d.id).get().then(x=>x.data()).catch(()=>null);
   if(k)n=mark(final,k.a);
   if(!isAdmin){
    const sr=db.collection('scores').doc(d.id+'_'+uid), old=await sr.get();
