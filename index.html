@@ -48,6 +48,12 @@ main:has(.spin){background:none}
 .qbar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:.3rem;justify-content:space-between;background:var(--card);padding:.5rem;border-top:1px solid var(--line)}.qbar button,.qbar select{margin:0;padding:.6rem .8rem}
 .opt{border:2px solid var(--line);margin:.5rem 0}.opt.sel{border-color:var(--blue);background:#35536f26}
 #calc{position:fixed;bottom:4.5rem;left:.75rem;right:.75rem;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.5rem;grid-template-columns:repeat(4,1fr);gap:.3rem;display:grid}#calc[hidden]{display:none}#calc input{grid-column:1/-1}#calc button{margin:0}
+.drawer{padding:0 0 1rem}.drawer .who{background:linear-gradient(135deg,#35536f,#5a4fa8);color:#fff;padding:1.6rem 1rem 1rem}.who .av{width:3.4rem;height:3.4rem;font-size:1.4rem;border:3px solid #fff}
+.drawer h3{font-size:.75rem;color:#8a96a3;margin:.5rem 0 0;padding:.5rem 1.4rem 0;border-top:1px solid var(--line)}
+.drawer .item{width:auto;min-width:85%;margin:0 .7rem;border-radius:2rem;padding:.6rem 1rem}.drawer .item.on{background:#35536f33;font-weight:700}
+.drawer #logout{color:#d93a30;font-weight:700;padding-left:1.7rem}.drawer #shut{width:auto;color:#fff;padding:0;float:right}
+.clk{animation:ring 1s ease-in-out infinite;flex:none}@keyframes ring{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}@media(prefers-reduced-motion:reduce){.clk{animation:none}}
+.wide{display:flex;width:100%;gap:.8rem;align-items:center;text-align:left;background:var(--card);color:var(--fg);border:1px solid var(--line);margin:.4rem 0}.wide small{display:block;color:#8a96a3}
 </style></head><body><button id="theme" aria-label="Switch light or dark theme"></button>
 <script>
 (()=>{const b=document.getElementById('theme');let t;try{t=localStorage.getItem('theme')}catch(e){}
@@ -82,20 +88,46 @@ firebase.initializeApp(config);
 const auth=firebase.auth(), db=firebase.firestore(), app=document.getElementById('app');
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let tick, isAdmin=false, newName='';
+let tick, isAdmin=false, newName='', pages=[];
+const at=(key,fn)=>{const top=pages[pages.length-1];
+ if(top&&(top.key===key||top.key.startsWith('take'))){pages[pages.length-1]={key,fn};return}
+ pages.push({key,fn}); if(pages.length>1)history.pushState(1,'');
+};
+addEventListener('popstate',()=>{
+ const dr=document.getElementById('drawer'), ca=document.getElementById('calc'), stay=()=>history.pushState(1,'');
+ if(dr&&!dr.hidden){dr.hidden=true;return stay()}
+ if(ca&&!ca.hidden){ca.hidden=true;return stay()}
+ const top=pages[pages.length-1];
+ if(top&&top.key.startsWith('take')&&!confirm('Leave this challenge? The timer keeps running.'))return stay();
+ if(pages.length<2)return;
+ pages.pop(); clearInterval(tick); Promise.resolve(pages[pages.length-1].fn()).catch(e=>alert(e.message));
+});
+const today=(d=new Date())=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+const getProg=async()=>{try{return (await db.collection('progress').doc(auth.currentUser.uid).get()).data()||{}}catch(e){return {}}};
+const learn=(k,m)=>{if(isAdmin)return;const x={days:{[today()]:true}};if(m)x.last={k,title:m.title,subject:m.subject||'General'};db.collection('progress').doc(auth.currentUser.uid).set(x,{merge:true}).catch(()=>{})};
+const streak=days=>{const d=new Date();if(!days[today(d)])d.setDate(d.getDate()-1);let n=0;while(days[today(d)]){n++;d.setDate(d.getDate()-1)}return n};
 const fail=e=>alert(e.message);
 const when=t=>new Date(t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
 const SEC={notes:['📚','Lesson notes'],past:['📝','Past questions'],videos:['🎥','Video lessons'],cards:['🗂️','Flashcards']};
-const soon=()=>'<h2>Study corner</h2><div class="grid">'+Object.entries(SEC).map(([k,[i,t]])=>`<button class="tile" data-sec="${k}"><span>${i}</span><b>${t}</b></button>`).join('')+['📅 Study planner','💬 Class discussion'].map(t=>`<div class="tile"><b>${t}</b><small>🚧 Coming soon</small></div>`).join('')+'</div>';
-
-const getDone=async()=>{try{return ((await db.collection('progress').doc(auth.currentUser.uid).get()).data()||{}).done||{}}catch(e){return {}}};
+const SUB={notes:'Simple notes for every topic',past:'Practise with GCE papers',videos:'Short, clear lessons',cards:'Memorise key terms'};
+const soon=()=>['📅 Study planner','💬 Class discussion'].map(t=>`<div class="wide" style="padding:.7rem;border-radius:10px"><div><b>${t}</b><small>✨ Coming soon</small></div></div>`).join('');
+const lastCard=l=>l&&SEC[l.k]?`<button class="wide" data-sec="${l.k}"><span style="font-size:1.6rem">${SEC[l.k][0]}</span><div class="grow"><small>Last learnt</small><b>${esc(l.title)}</b><small>${esc(l.subject)} · ${SEC[l.k][1]}</small></div><b>Continue ›</b></button>`:'';
+async function study(){
+ const prog=await getProg();
+ at('study',study);
+ app.innerHTML=bar('study')+'<h1>Study corner</h1><div class="box" style="background:#35536f26"><b>Keep learning, one topic at a time</b><br><small>Pick up where you left off.</small></div>'+
+ Object.entries(SEC).map(([k,[i,t]])=>`<button class="wide" data-sec="${k}"><span style="font-size:1.8rem">${i}</span><div><b>${t}</b><small>${SUB[k]}</small></div></button>`).join('')+(prog.last?'<h2>Recently viewed</h2>'+lastCard(prog.last):'')+soon();
+ wire();
+}
+const getDone=async()=>(await getProg()).done||{};
 const thumb=u=>{const m=String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/);return m?`<img src="https://img.youtube.com/vi/${m[1]}/mqdefault.jpg" alt="" style="width:100%;border-radius:10px">`:''};
 async function section(k,paper='1'){
  const [icon,name]=SEC[k], isCards=k==='cards', isPast=k==='past', done=await getDone();
  const items=(await db.collection('materials').where('type','==',k).get()).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>((a.subject||'')+a.title).localeCompare((b.subject||'')+b.title));
  const subs=[...new Set(items.map(m=>m.subject||'General'))], verb=k==='videos'?'watched':'read';
+ at('sec'+k,()=>section(k,paper));
  app.innerHTML=bar(k)+`<h1>${icon} ${name}</h1>`+(isPast?'<div class="tabs">'+[1,2,3].map(p=>`<button data-paper="${p}" class="${paper==p?'':'off'}">Paper ${p}</button>`).join('')+'</div>':'')+'<input id="find" placeholder="Search"><div class="row">'+['All',...subs].map(x=>`<button data-sub="${esc(x)}">${esc(x)}</button>`).join('')+'</div>'+
- items.map((m,n)=>isPast&&String(m.paper||1)!==paper?'':`<div class="card" data-s="${esc(m.subject||'General')}" data-t="${esc(m.title.toLowerCase())}">${k==='videos'?thumb(m.url):''}<small>${esc(m.subject||'General')}</small><br><b>${esc(m.title)}</b><br>${isCards?`<button data-study="${n}">Study ${m.cards.length} cards</button>`:m.text?`<button data-read="${n}">Read</button>`:`<a href="${esc(m.url)}" target="_blank" rel="noopener">${k==='videos'?'▶ Watch':'Open'}</a>`}${!isAdmin&&(k==='notes'||k==='videos')?` <button data-mark="${m.id}">${done[m.id]?'✓ '+verb[0].toUpperCase()+verb.slice(1):'Mark as '+verb}</button>`:''}${isAdmin?` <button data-rm="${m.id}">🗑 Delete</button>`:''}</div>`).join('')+(items.length?'':'<p>Nothing here yet.</p>')+
+ items.map((m,n)=>isPast&&String(m.paper||1)!==paper?'':`<div class="card" data-s="${esc(m.subject||'General')}" data-t="${esc(m.title.toLowerCase())}">${k==='videos'?thumb(m.url):''}<small>${esc(m.subject||'General')}</small><br><b>${esc(m.title)}</b><br>${isCards?`<button data-study="${n}">Study ${m.cards.length} cards</button>`:m.text?`<button data-read="${n}">Read</button>`:`<a data-go="${n}" href="${esc(m.url)}" target="_blank" rel="noopener">${k==='videos'?'▶ Watch':'Open'}</a>`}${!isAdmin&&(k==='notes'||k==='videos')?` <button data-mark="${m.id}">${done[m.id]?'✓ '+verb[0].toUpperCase()+verb.slice(1):'Mark as '+verb}</button>`:''}${isAdmin?` <button data-rm="${m.id}">🗑 Delete</button>`:''}</div>`).join('')+(items.length?'':'<p>Nothing here yet.</p>')+
  (isAdmin?`<h2>Add</h2><input id="subj" placeholder="Subject"><input id="mt" placeholder="Title">${isPast?'<select id="paper"><option value="1">Paper 1</option><option value="2">Paper 2</option><option value="3">Paper 3</option></select>':''}${isCards?'<textarea id="val" rows="8" placeholder="One card per line:&#10;Question | Answer"></textarea>':`<input id="val" placeholder="Paste the ${k==='videos'?'YouTube':'Google Drive'} link">`}${k==='notes'?'<textarea id="typed" rows="8" placeholder="Or type your note here (leave the link empty)"></textarea>':''}<button id="add">Save</button>`:'');
  wire();
  let sub='All';
@@ -105,6 +137,7 @@ async function section(k,paper='1'){
  app.querySelectorAll('[data-paper]').forEach(b=>b.onclick=()=>section(k,b.dataset.paper).catch(fail));
  const read=n=>{const m=items[n], list=items.map((x,i)=>x.text?i:-1).filter(i=>i>=0), at=list.indexOf(n);
   let size=+app.dataset.size||16;
+  at('read',()=>read(n)); learn(k,m);
   app.innerHTML=bar(k)+`<h1>${esc(m.title)}</h1><button id="small">A−</button><button id="large">A+</button><div id="body" style="white-space:pre-wrap;font-size:${size}px">${esc(m.text)}</div>${at>0?'<button id="pv">← Previous</button>':''}${at<list.length-1?'<button id="nx">Next →</button>':''}${isAdmin?'':`<button id="mk">${done[m.id]?'✓ Read':'Mark as read'}</button>`}<button id="back">Back to notes</button>`;
   wire();
   const zoom=d=>{size=Math.min(28,Math.max(12,size+d));app.dataset.size=size;$('body').style.fontSize=size+'px'};
@@ -113,7 +146,8 @@ async function section(k,paper='1'){
   if($('mk'))$('mk').onclick=()=>db.collection('progress').doc(auth.currentUser.uid).set({done:{[m.id]:true}},{merge:true}).then(()=>{done[m.id]=true;$('mk').textContent='✓ Read'}).catch(fail);
  };
  app.querySelectorAll('[data-read]').forEach(b=>b.onclick=()=>read(+b.dataset.read));
- app.querySelectorAll('[data-study]').forEach(b=>b.onclick=()=>flip(items[b.dataset.study]));
+ app.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>learn(k,items[a.dataset.go]));
+ app.querySelectorAll('[data-study]').forEach(b=>b.onclick=()=>{learn(k,items[b.dataset.study]);flip(items[b.dataset.study])});
  app.querySelectorAll('[data-mark]').forEach(b=>b.onclick=()=>db.collection('progress').doc(auth.currentUser.uid).set({done:{[b.dataset.mark]:true}},{merge:true}).then(()=>b.textContent='✓ '+verb[0].toUpperCase()+verb.slice(1)).catch(fail));
  app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(confirm('Delete this item?'))db.collection('materials').doc(b.dataset.rm).delete().then(()=>section(k,paper)).catch(fail)});
  if(isAdmin)$('add').onclick=()=>{
@@ -130,6 +164,7 @@ async function section(k,paper='1'){
 function flip(set){
  let queue=[...set.cards], back=false;
  const show=()=>{
+  at('flip'+set.title,()=>flip(set));
   const c=queue[0];
   app.innerHTML=bar()+`<h2>${esc(set.title)}</h2>`+(c?`<p>${queue.length} left</p><button id="card" style="width:100%;min-height:12rem">${esc(back?c.a:c.q)}<br><small>Tap to flip</small></button><button id="knew">✅ I know it</button><button id="again">🔁 Revise again</button>`:'<h1>🎉 All done!</h1><button id="redo">Start over</button>');
   wire();
@@ -141,39 +176,45 @@ function flip(set){
  show();
 }
 const bar=(on='')=>{
- const tabs=isAdmin?[['home','Home'],['quizzes','Challenges'],['students','Students'],['rank','Rankings']]:[['home','Home'],['notes','Notes'],['quizzes','Challenges'],['rank','Rankings'],['mine','Profile']];
- const link=(k,t)=>`<button ${SEC[k]?'data-sec':'data-tab'}="${k}">${t}</button>`;
- const menu=[['home','Home'],...Object.entries(SEC).map(([k,v])=>[k,v[1]]),['quizzes','Challenges'],...(isAdmin?[['new','New challenge'],['students','Students']]:[['mine','My profile']]),['rank','Rankings']];
- return `<div class="head"><button id="burger" aria-label="Menu">≡</button><b>QuizNest</b></div><div class="drawer" id="drawer" hidden><button id="shut">✕ Close</button><h2>${esc(auth.currentUser.displayName||newName||auth.currentUser.email)}</h2>${menu.map(m=>link(...m)).join('')}<button id="dm">🌓 Dark mode</button><button id="logout">Log out</button></div><nav class="nav">${tabs.map(([k,t])=>`<button ${SEC[k]?'data-sec':'data-tab'}="${k}" class="${k===on?'on':''}">${t}</button>`).join('')}</nav>`};
+ if(SEC[on])on='study';
+ const tabs=isAdmin?[['home','Home'],['quizzes','Challenges'],['study','Study corner'],['students','Students'],['rank','Rankings']]:[['home','Home'],['quizzes','Challenges'],['study','Study corner'],['rank','Rankings'],['mine','Profile']];
+ const link=(k,i,t)=>`<button class="item ${k===on?'on':''}" ${SEC[k]?'data-sec':'data-tab'}="${k}">${i} &nbsp;${t}</button>`;
+ const name=auth.currentUser.displayName||newName||auth.currentUser.email;
+ return `<div class="head"><button id="burger" aria-label="Menu">≡</button><b>QuizNest</b></div><div class="drawer" id="drawer" hidden><div class="who"><button id="shut" aria-label="Close menu">✕</button>${av(name,auth.currentUser.uid)}<h2>${esc(name)}</h2><small>${isAdmin?'Teacher':'Student'}</small></div>${link('home','🏠','Home')}<h3>STUDY</h3>${link('study','🎒','Study corner')}${Object.entries(SEC).map(([k,[i,t]])=>link(k,i,t)).join('')}<h3>COMPETE</h3>${link('quizzes','🎯','Challenges')}${link('rank','🏆','Rankings')}<h3>${isAdmin?'TEACHER':'ME'}</h3>${isAdmin?link('new','➕','New challenge')+link('students','👥','Students'):link('mine','👤','My profile')}<button class="item" id="dm">🌓 &nbsp;Dark mode</button><button id="logout">↪ Log out</button></div><nav class="nav">${tabs.map(([k,t])=>`<button data-tab="${k}" class="${k===on?'on':''}">${t}</button>`).join('')}</nav>`};
 const wire=()=>{
  clearInterval(tick); scrollTo(0,0);
  app.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>section(b.dataset.sec).catch(fail));
  $('logout').onclick=()=>auth.signOut(); $('dm').onclick=()=>$('theme').click();
  $('burger').onclick=()=>$('drawer').hidden=false; $('shut').onclick=()=>$('drawer').hidden=true;
  app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
-  const go={home,quizzes:challenges,new:create,students,rank:()=>rankings(),mine}[b.dataset.tab];
+  const go={home,study,quizzes:challenges,new:create,students,rank:()=>rankings(),mine}[b.dataset.tab];
   Promise.resolve(go()).catch(fail);
  });
 };
 const QUOTES=['Small steps every day lead to big results.','Practise today, be confident on exam day.','A mistake you correct is a lesson you keep.','Start before you feel ready.','Consistency beats last-minute cramming.','Ask the question. Someone else is wondering too.','Revise a little, remember a lot.'];
 async function home(){
- const get=async t=>(await db.collection('materials').where('type','==',t).get()).docs.map(x=>x.data());
- const [note,sets,qs,sc]=await Promise.all([get('announce'),get('cards'),db.collection('quizzes').get(),allScores()]);
- const now=Date.now(), day=Math.floor((now+36e5)/864e5), prac=new Date(2027,4,4), writ=new Date(2027,5,1), next=now<prac?prac:writ;
+ const get=async t=>(await db.collection('materials').where('type','==',t).get()).docs.map(x=>({id:x.id,...x.data()}));
+ const [note,sets,notes,vids,qs,sc,prog]=await Promise.all([get('announce'),get('cards'),get('notes'),get('videos'),db.collection('quizzes').get(),allScores(),getProg()]);
+ const now=Date.now(), day=Math.floor((now+36e5)/864e5), prac=+new Date(2027,4,4), writ=+new Date(2027,5,1), start=+new Date(2026,8,1);
  const cards=sets.flatMap(x=>x.cards||[]), c=cards[Math.floor(now/36e5)%(cards.length||1)];
  const openNow=qs.docs.filter(d=>{const q=d.data();return !(q.opens>now)&&!(q.closes&&q.closes<now)});
- const tot={}; sc.forEach(r=>tot[r.uid]=(tot[r.uid]||0)+r.score);
- const uid=auth.currentUser.uid, rank=1+Object.values(tot).filter(v=>v>tot[uid]).length;
- app.innerHTML=bar('home')+`<h1>Hello, ${esc(auth.currentUser.displayName||newName||'there')}</h1>`+
+ const uid=auth.currentUser.uid, name=auth.currentUser.displayName||newName||'there', h=new Date().getHours();
+ const subs={}; [...notes,...vids].forEach(m=>{const v=subs[m.subject||'General']||(subs[m.subject||'General']=[0,0]);v[1]++;if((prog.done||{})[m.id])v[0]++});
+ const students=isAdmin?(await db.collection('students').get()).size:0;
+ const timer=(t,end,col)=>`<div class="box" style="flex:1;margin:0"><small>${t}</small><div data-d="${end}" style="font-size:2.4rem;font-weight:700;color:${col}">0</div><small>days</small><div data-h="${end}" style="font-weight:700;color:${col}"></div><progress max="100" value="${Math.max(0,Math.min(100,Math.round(100*(now-start)/(end-start))))}" style="width:100%;accent-color:${col}"></progress></div>`;
+ at('home',home);
+ app.innerHTML=bar('home')+`<div class="row">${av(name,uid)}<div class="grow"><small>Good ${h<12?'morning':h<17?'afternoon':'evening'},</small><h1 style="margin:0">${esc(name)} 👋</h1></div><svg class="clk" width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="13" cy="12" r="8" fill="#e8a317"/><circle cx="41" cy="12" r="8" fill="#e8a317"/><circle cx="27" cy="30" r="20" fill="#fff" stroke="#e8a317" stroke-width="5"/><path d="M27 19v11l8 5" fill="none" stroke="#35536f" stroke-width="4"/></svg></div>`+
  (note[0]?`<div class="box">📢 ${esc(note[0].title)}</div>`:'')+
- (isAdmin?`<div class="box">Students <b>${(await db.collection('students').get()).size}</b> · Challenges <b>${qs.size}</b> · Average <b>${Math.round(100*sc.reduce((a,r)=>a+r.score,0)/(sc.reduce((a,r)=>a+r.total,0)||1))}%</b></div>`:'')+
- (isAdmin?'<input id="ann" placeholder="Announcement (leave empty to remove)"><button id="post">Post announcement</button>':'')+
- `<div class="box">GCE ${now<prac?'practicals':'written papers'} in<div class="big">${Math.max(0,Math.ceil((next-now)/864e5))} days</div><small>Written papers: 1 June 2027</small></div>`+
+ (isAdmin?`<div class="box">Students <b>${students}</b> · Challenges <b>${qs.size}</b> · Average <b>${Math.round(100*sc.reduce((a,r)=>a+r.score,0)/(sc.reduce((a,r)=>a+r.total,0)||1))}%</b></div><input id="ann" placeholder="Announcement (leave empty to remove)"><button id="post">Post announcement</button>`:`<div class="box" style="background:#e8821e26">🔥 <b>${streak(prog.days||{})}-day streak</b><br><small>${(prog.days||{})[today()]?'Done for today. Come back tomorrow.':'Study today to keep it going.'}</small></div>`)+
+ `<div class="row" style="align-items:stretch;flex-wrap:nowrap">${timer('🗓️ Practicals',prac,'#2f74d0')}${timer('✏️ Written exams',writ,'#7b55d6')}</div><p style="text-align:center"><b>Final Say</b></p>`+
  openNow.map(d=>`<div class="box"><b>${esc(d.data().title)}</b><br><button data-tab="quizzes">Open challenges</button></div>`).join('')+
+ (isAdmin?'':lastCard(prog.last)+(Object.keys(subs).length?'<h2>Subject progress</h2><div class="box">'+Object.entries(subs).map(([k,[a,b]])=>meter(k,Math.round(100*a/b))).join('')+'</div>':''))+
  (c?`<button id="fc" class="box" style="width:100%;background:var(--bg);color:var(--fg)">🗂️ Flashcard of the hour<br><b>${esc(c.q)}</b><br><small>Tap to reveal</small></button>`:'')+
- `<div class="box">💡 <i>${QUOTES[day%QUOTES.length]}</i></div>`+
- (!isAdmin&&uid in tot?`<div class="box">Your total: <b>${tot[uid]}</b> · Rank <b>#${rank}</b></div>`:'')+soon();
+ `<div class="box">💡 <i>${QUOTES[day%QUOTES.length]}</i></div>`+soon();
  wire();
+ const run=()=>{app.querySelectorAll('[data-d]').forEach(e=>e.textContent=Math.floor(Math.max(0,e.dataset.d-Date.now())/864e5));
+  app.querySelectorAll('[data-h]').forEach(e=>{const x=Math.floor(Math.max(0,e.dataset.h-Date.now())/1000), z=n=>String(n).padStart(2,'0');e.textContent=`${z(Math.floor(x/3600)%24)}h ${z(Math.floor(x/60)%60)}m ${z(x%60)}s`})};
+ run(); tick=setInterval(run,1000);
  if(c)$('fc').onclick=()=>{$('fc').querySelector('small').textContent=c.a};
  if(isAdmin)$('post').onclick=()=>{const t=$('ann').value.trim(), r=db.collection('materials').doc('announce');(t?r.set({type:'announce',subject:'',title:t}):r.delete()).then(home).catch(fail)};
 }
@@ -184,7 +225,8 @@ let hues={};
 const av=(n,u)=>`<span class="av" style="background:hsl(${hues[u]??[...n].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360},45%,40%)">${esc(n.trim()[0]||'?').toUpperCase()}</span>`;
 const ring=p=>`<span class="ring" style="--p:${p}"><b>${p}%</b></span>`;
 const rows=(l,from=0)=>l.map((r,i)=>`<div class="row card ${r.uid===auth.currentUser.uid?'me':''}" data-n="${esc(r.name.toLowerCase())}"><b>${from+i+1}</b>${av(r.name,r.uid)}<span class="grow">${esc(r.name)}</span><b class="pill">${r.score}/${r.total}</b></div>`).join('');
-function board(title,sub,l,podium){
+function board(title,sub,l,podium,again){
+ at(podium?'rank':'board'+title,again);
  app.innerHTML=bar(podium?'rank':'quizzes')+`<h1>${esc(title)}</h1><p>${sub}</p><input id="find" placeholder="Search a name">`+(podium&&l.length>2?'<div class="row" style="align-items:flex-end;text-align:center">'+[1,0,2].map(i=>`<div class="grow box" style="padding-top:${i?.8:2}rem">${['🥇','🥈','🥉'][i]}<br>${esc(l[i].name)}<br><b>${l[i].score}</b></div>`).join('')+'</div>':'')+(rows(l)||'<p>No scores yet.</p>');
  wire();
  $('find').oninput=e=>app.querySelectorAll('[data-n]').forEach(r=>r.style.display=r.dataset.n.includes(e.target.value.toLowerCase())?'':'none');
@@ -192,12 +234,12 @@ function board(title,sub,l,podium){
 const best=l=>l.sort((a,b)=>b.score-a.score);
 async function rankings(days=0){
  const all={}; (await allScores()).filter(r=>!days||(r.at&&Date.now()-r.at.toMillis()<days*864e5)).forEach(r=>{const a=all[r.uid]||(all[r.uid]={uid:r.uid,name:r.name,score:0,total:0});a.score+=r.score;a.total+=r.total});
- const l=best(Object.values(all)); board('Rankings',l.length+' students',l,true);
+ const l=best(Object.values(all)); board('Rankings',l.length+' students',l,true,()=>rankings(days));
  app.querySelector('h1').insertAdjacentHTML('afterend','<div class="tabs">'+[[7,'This week'],[30,'This month'],[0,'All time']].map(([v,t])=>`<button data-days="${v}" class="${v===days?'':'off'}">${t}</button>`).join('')+'</div>');
  app.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>rankings(+b.dataset.days).catch(fail));
 }
 async function ranking(d){
- const l=best((await allScores()).filter(r=>r.quiz===d.id)); board(d.data().title,l.length+' participants',l);
+ const l=best((await allScores()).filter(r=>r.quiz===d.id)); board(d.data().title,l.length+' participants',l,false,()=>ranking(d));
 }
 
 const meter=(n,p)=>`<p style="margin:.5rem 0">${esc(n)}: <b>${p}%</b><br><progress max="100" value="${p}" style="width:100%"></progress></p>`;
@@ -210,6 +252,7 @@ async function mine(){
  my.forEach(r=>{const d=qz.docs.find(x=>x.id===r.quiz), k=(d&&d.data().subject)||'General', v=sub[k]||(sub[k]=[0,0]);v[0]+=r.score;v[1]+=r.total});
  const got=t=>{const l=mat.docs.filter(d=>d.data().type===t);return pct(l.filter(d=>done[d.id]).length,l.length)};
  let quiet; try{quiet=localStorage.getItem('quiet')}catch(e){}
+ at('me',mine);
  app.innerHTML=bar('mine')+`<div class="row">${av(name,uid)}<h1>${esc(name)}</h1></div><div class="box">Rank <b>${rank}</b> · Total <b>${sum('score')}</b><br>Challenges <b>${my.length}</b> · Average <b>${pct(sum('score'),sum('total'))}%</b></div><h2>Study progress</h2>${meter('Notes read',got('notes'))}${meter('Videos watched',got('videos'))}<h2>Weak subjects first</h2>${Object.entries(sub).map(([k,[a,b]])=>[k,pct(a,b)]).sort((a,b)=>a[1]-b[1]).map(x=>meter(...x)).join('')||'<p>No results yet.</p>'}<h2>Past challenges</h2>`+
  (my.map(r=>`<div class="card"><b>${esc(r.title)}</b><br>${r.score}/${r.total}<br><button data-rev="${r.quiz}">My result</button></div>`).join('')||'<p>No results yet.</p>')+
  `<h2>Settings</h2><button id="snd">Sound: ${quiet?'off':'on'}</button><button id="pw">Change password</button><p>Avatar colour</p>${[0,30,130,210,270,330].map(h=>`<button data-hue="${h}" aria-label="Colour ${h}" style="background:hsl(${h},45%,40%);width:3rem;height:3rem"></button>`).join('')}`;
@@ -241,6 +284,7 @@ async function challenges(){
  const list=await db.collection('quizzes').get();
  const sc=await allScores(), uid=auth.currentUser.uid, now=Date.now();
  const kind=q=>q.opens>now?'up':q.closes&&q.closes<now?'done':'open', order={open:0,up:1,done:2};
+ at('ch',challenges);
  app.innerHTML=bar('quizzes')+'<h1>Challenges</h1>'+(isAdmin?'<button data-tab="new">➕ New challenge</button>':'')+'<div class="row">'+[['all','All'],['open','Open'],['up','Upcoming'],['done','Finished']].map(([k,t])=>`<button data-f="${k}">${t}</button>`).join('')+'</div>'+
  [...list.docs].sort((a,b)=>order[kind(a.data())]-order[kind(b.data())]||(b.data().opens||0)-(a.data().opens||0)).map(d=>{const q=d.data(), p=sc.filter(r=>r.quiz===d.id), me=p.find(r=>r.uid===uid), k=kind(q);
   return `<div class="box" data-k="${k}"><small data-q="${d.id}">${status(q)}</small>${q.closes?`<br><small>Closes: ${when(q.closes)}</small>`:''}<div class="row">${ring(me?Math.round(100*me.score/me.total):0)}<div class="grow"><b>${esc(q.title)}</b><br><small>${q.qs.length} questions · ${q.mins} min</small></div></div><div class="row">${p.slice(0,3).map(r=>av(r.name,r.uid)).join('')}<small>${p.length>3?`and ${p.length-3} others participated`:p.length?p.length+' participated':'No one has participated yet'}</small></div><button class="green" data-rank="${d.id}">Ranking</button><button data-id="${d.id}" ${k==='up'&&!isAdmin?'disabled':''}>${isAdmin?'Results':me||k==='done'?'My Result':'Start'}</button>${isAdmin?`<button class="red" data-del="${d.id}">Delete</button>`:''}</div>`}).join('');
@@ -268,6 +312,7 @@ async function challenges(){
 }
 
 function create(){
+ at('new',create);
  app.innerHTML=bar('new')+`<h1>New challenge</h1><input id="title" placeholder="Title"><input id="subject" placeholder="Subject"><input id="mins" type="number" min="1" placeholder="Minutes">
  <label>Opens (optional)<input id="opens" type="datetime-local"></label><label>Closes (optional)<input id="closes" type="datetime-local"></label>
  <p>One blank line between questions. Put * before the correct option. Start the explanation line with =</p>
@@ -296,6 +341,7 @@ const mark=(ans,key)=>key.filter((a,i)=>ans[i]===a).length;
 async function students(){
  const people=(await db.collection('students').get()).docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>a.name.localeCompare(b.name));
  const tries=(await db.collection('attempts').get()).docs.map(x=>x.data()), sc=await allScores();
+ at('students',students);
  app.innerHTML=bar('students')+`<h1>Students (${people.length})</h1>`+(people.map((r,i)=>{const n=tries.filter(t=>t.uid===r.id).length;return `<div class="card">${i+1}. <b>${esc(r.name)}</b><br><small>${esc(r.email)}</small><br>${n?'Challenges taken: '+n:'No challenge taken yet'}${sc.filter(x=>x.uid===r.id).map(x=>`<br><small>${esc(x.title)}: ${x.score}/${x.total}</small>`).join('')}</div>`}).join('')||'<p>No students yet.</p>');
  wire();
 }
@@ -303,6 +349,7 @@ async function students(){
 async function results(d){
  const key=(await db.collection('keys').doc(d.id).get()).data().a, qs=d.data().qs;
  const rows=(await db.collection('attempts').where('quiz','==',d.id).get()).docs.map(x=>x.data());
+ at('res'+d.id,()=>results(d));
  app.innerHTML=bar()+`<h1>${esc(d.data().title)}</h1>`+(rows.length?rows.map(r=>`<div class="card">${esc(r.name)}: <b>${mark(r.ans,key)} / ${key.length}</b>${r.done?'':' (not submitted)'}</div>`).join(''):'<p>No attempts yet.</p>')+(rows.length?'<h2>Most-failed questions</h2>'+qs.map((x,i)=>[x.q,Math.round(100*rows.filter(r=>r.ans[i]!==key[i]).length/rows.length)]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>meter(...x)).join(''):'');
  wire();
 }
@@ -345,9 +392,10 @@ async function open(d){
    }
   }
   const key=k&&k.a, om=total-Object.keys(final).length, pc=v=>Math.round(100*v/total);
+  at('score'+d.id,()=>open(d)); learn();
   app.innerHTML=bar('quizzes')+`<h1>${esc(quiz.title)}</h1><div class="box row">${ring(pc(n))}<div><b>Score ${n}/${total}</b><br>✅ Correct ${pc(n)}%<br>❌ Incorrect ${pc(total-n-om)}%<br>⚪ Omitted ${pc(om)}%</div></div>`+(!k?`<div class="box">🔒 Corrections open ${quiz.closes?'after '+when(quiz.closes):'later'}.</div>`:'<button id="see">View corrections</button>')+'<button class="green" id="rk">See ranking</button>'; wire();
   $('rk').onclick=()=>ranking(d).catch(fail); if(k)$('see').onclick=review;
-  function review(){  app.innerHTML=bar()+`<h1>${n} / ${total} correct</h1><p>${esc(quiz.title)}</p>`+(n<total?'<button id="only">Show failed only</button>':'')+quiz.qs.map((x,i)=>`<div class="card" data-ok="${final[i]===key[i]?1:0}"><b>${i+1}. ${esc(x.q)}</b><br>${final[i]===key[i]?'✅':'❌'} Your answer: ${final[i]===undefined?'none':esc(x.o[final[i]])}<br>Correct answer: <b>${esc(x.o[key[i]])}</b>${k.e&&k.e[i]?'<br>💡 '+esc(k.e[i]):''}</div>`).join(''); wire(); scrollTo(0,0);
+  function review(){  at('rev'+d.id,review); app.innerHTML=bar()+`<h1>${n} / ${total} correct</h1><p>${esc(quiz.title)}</p>`+(n<total?'<button id="only">Show failed only</button>':'')+quiz.qs.map((x,i)=>`<div class="card" data-ok="${final[i]===key[i]?1:0}"><b>${i+1}. ${esc(x.q)}</b><br>${final[i]===key[i]?'✅':'❌'} Your answer: ${final[i]===undefined?'none':esc(x.o[final[i]])}<br>Correct answer: <b>${esc(x.o[key[i]])}</b>${k.e&&k.e[i]?'<br>💡 '+esc(k.e[i]):''}</div>`).join(''); wire(); scrollTo(0,0);
   const only=$('only'); if(only){let on=false; only.onclick=()=>{on=!on; app.querySelectorAll('[data-ok="1"]').forEach(c=>c.hidden=on); only.textContent=on?'Show all questions':'Show failed only'}}
   }
  };
@@ -355,6 +403,7 @@ async function open(d){
  if(Date.now()>=end)return finish();
  let at_=0;
  const keys=['(',')','C','÷','7','8','9','×','4','5','6','-','1','2','3','+','0','.','='];
+ at('take'+d.id,()=>open(d));
  app.innerHTML=`<div id="timer"></div><h2>${esc(quiz.title)}</h2><div id="qbox"></div><div id="calc" hidden><input id="cv" readonly aria-label="Calculator result">${keys.map(k=>`<button data-c="${k}">${k}</button>`).join('')}</div><div class="qbar"><select id="jump" aria-label="Question number">${quiz.qs.map((x,i)=>`<option value="${i}">${i+1}/${quiz.qs.length}</option>`).join('')}</select><button id="cb">Calc</button><button id="prev" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button><button id="send" class="red">Submit</button></div>`;
  const show=i=>{at_=Math.max(0,Math.min(quiz.qs.length-1,i)); const x=quiz.qs[at_]; $('jump').value=at_;
   $('qbox').innerHTML=`<p><b>${at_+1}) ${esc(x.q)}</b></p>`+x.o.map((o,j)=>`<label class="opt ${ans[at_]===j?'sel':''}"><input type="radio" name="o" value="${j}" ${ans[at_]===j?'checked':''}> <b>${String.fromCharCode(65+j)}.</b> ${esc(o)}</label>`).join('');
@@ -376,7 +425,7 @@ async function open(d){
 }
 
 auth.onAuthStateChanged(async u=>{
- clearInterval(tick);
+ clearInterval(tick); pages=[];
  if(!u)return login();
  try{isAdmin=(await db.collection('admins').doc(u.uid).get()).exists}catch(e){isAdmin=false}
  if(!isAdmin)db.collection('students').doc(u.uid).set({name:u.displayName||newName||u.email,email:u.email}).catch(()=>{});
