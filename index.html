@@ -122,13 +122,36 @@ const fail=e=>alert(e.message);
 const when=t=>new Date(t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
 const SEC={notes:['📚','Lesson notes'],past:['📝','Past questions'],videos:['🎥','Video lessons'],cards:['🗂️','Flashcards']};
 const SUB={notes:'Simple notes for every topic',past:'Practise with GCE papers',videos:'Short, clear lessons',cards:'Memorise key terms'};
-const soon=()=>['📅 Study planner','💬 Class discussion'].map(t=>`<div class="wide" style="padding:.7rem;border-radius:10px"><div><b>${t}</b><small>✨ Coming soon</small></div></div>`).join('');
+const soon=()=>['💬 Class discussion'].map(t=>`<div class="wide" style="padding:.7rem;border-radius:10px"><div><b>${t}</b><small>✨ Coming soon</small></div></div>`).join('');
 const lastCard=l=>l&&SEC[l.k]?`<button class="wide" data-sec="${l.k}"><span style="font-size:1.6rem">${SEC[l.k][0]}</span><div class="grow"><small>Last learnt</small><b>${esc(l.title)}</b><small>${esc(l.subject)} · ${SEC[l.k][1]}</small></div><b>Continue ›</b></button>`:'';
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const getPlan=async()=>(await db.collection('materials').where('type','==','plan').get()).docs.map(x=>({id:x.id,shared:true,...x.data()}));
+const planTasks=(cls,prog)=>[...cls,...Object.entries(prog.plan||{}).map(([id,t])=>({id,...t}))].sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+const planRow=(t,prog,day)=>{const done=(prog.planDone||{})[t.id]===today(), now=day===new Date().getDay();
+ return `<div class="card"><b>${esc(t.time||'')} ${esc(t.title)}</b><br><small>${esc(t.subject||'General')}${t.shared?' · Class plan':''}</small><br>${!isAdmin&&now?`<button data-tick="${t.id}">${done?'✓ Done':'Mark done'}</button>`:''}${isAdmin||!t.shared?`<button data-drop="${t.id}">Delete</button>`:''}</div>`};
+async function planner(day=new Date().getDay()){
+ const uid=auth.currentUser.uid, [cls,prog,sc]=await Promise.all([getPlan(),getProg(),allScores()]), qz=await db.collection('quizzes').get();
+ const list=planTasks(cls,prog).filter(t=>t.day===day), sub={};
+ sc.filter(r=>r.uid===uid).forEach(r=>{const d=qz.docs.find(x=>x.id===r.quiz), k=(d&&d.data().subject)||'General', v=sub[k]||(sub[k]=[0,0]);v[0]+=r.score;v[1]+=r.total});
+ const weak=Object.entries(sub).sort((a,b)=>a[1][0]/a[1][1]-b[1][0]/b[1][1])[0], left=Math.max(0,Math.ceil((new Date(2027,4,4)-Date.now())/864e5));
+ at('plan',()=>planner(day));
+ app.innerHTML=bar('plan')+`<h1>📅 Study planner</h1><div class="box" style="background:#35536f26"><b>${left} days to practicals</b>${weak&&!isAdmin?`<br>Suggestion: revise <b>${esc(weak[0])}</b>, your weakest subject.`:''}</div><select id="day" aria-label="Day" style="width:100%;font:inherit;padding:.6rem;border-radius:10px">${DAYS.map((n,i)=>`<option value="${i}" ${i===day?'selected':''}>${n}</option>`).join('')}</select>`+
+ (list.map(t=>planRow(t,prog,day)).join('')||'<p>Nothing planned for this day.</p>')+`<h2>${isAdmin?'Add to the class plan':'Add to my plan'}</h2><input id="ps" placeholder="Subject"><input id="pt" placeholder="Topic"><input id="ph" type="time" aria-label="Time"><button id="padd">Add for ${DAYS[day]}</button>`;
+ wire();
+ const me=db.collection('progress').doc(uid), redo=()=>planner(day).catch(fail);
+ $('day').onchange=e=>planner(+e.target.value).catch(fail);
+ $('padd').onclick=()=>{const t={subject:$('ps').value.trim(),title:$('pt').value.trim(),time:$('ph').value,day};
+  if(!t.title||!t.time)return alert('Add a topic and a time.');
+  (isAdmin?db.collection('materials').add({type:'plan',...t}):me.set({plan:{['t'+Date.now()]:t}},{merge:true})).then(redo).catch(fail)};
+ app.querySelectorAll('[data-tick]').forEach(b=>b.onclick=()=>me.set({planDone:{[b.dataset.tick]:today()},days:{[today()]:true}},{merge:true}).then(redo).catch(fail));
+ app.querySelectorAll('[data-drop]').forEach(b=>b.onclick=()=>{if(!confirm('Delete this task?'))return;
+  (isAdmin?db.collection('materials').doc(b.dataset.drop).delete():me.set({plan:{[b.dataset.drop]:firebase.firestore.FieldValue.delete()}},{merge:true})).then(redo).catch(fail)});
+}
 async function study(){
  const prog=await getProg();
  at('study',study);
  app.innerHTML=bar('study')+'<h1>Study corner</h1><div class="box" style="background:#35536f26"><b>Keep learning, one topic at a time</b><br><small>Pick up where you left off.</small></div>'+
- Object.entries(SEC).map(([k,[i,t]])=>`<button class="wide" data-sec="${k}"><span style="font-size:1.8rem">${i}</span><div><b>${t}</b><small>${SUB[k]}</small></div></button>`).join('')+(prog.last?'<h2>Recently viewed</h2>'+lastCard(prog.last):'')+soon();
+ Object.entries(SEC).map(([k,[i,t]])=>`<button class="wide" data-sec="${k}"><span style="font-size:1.8rem">${i}</span><div><b>${t}</b><small>${SUB[k]}</small></div></button>`).join('')+'<button class="wide" data-tab="plan"><span style="font-size:1.8rem">📅</span><div><b>Study planner</b><small>Plan your week</small></div></button>'+(prog.last?'<h2>Recently viewed</h2>'+lastCard(prog.last):'')+soon();
  wire();
 }
 const getDone=async()=>(await getProg()).done||{};
@@ -188,18 +211,18 @@ function flip(set){
  show();
 }
 const bar=(on='')=>{
- if(SEC[on])on='study';
+ const page=on;if(SEC[on]||on==='plan')on='study';
  const tabs=isAdmin?[['home','Home'],['quizzes','Challenges'],['study','Study corner'],['students','Students'],['rank','Rankings']]:[['home','Home'],['quizzes','Challenges'],['study','Study corner'],['rank','Rankings'],['mine','Profile']];
  const link=(k,i,t)=>`<button class="item ${k===on?'on':''}" ${SEC[k]?'data-sec':'data-tab'}="${k}">${i} &nbsp;${t}</button>`;
  const name=auth.currentUser.displayName||newName||auth.currentUser.email;
- return `<div class="head"><button id="burger" aria-label="Menu">≡</button><b>QuizNest</b></div><div class="drawer" id="drawer" hidden><div class="who"><button id="shut" aria-label="Close menu">✕</button>${av(name,auth.currentUser.uid)}<h2>${esc(name)}</h2><small>${isAdmin?'Teacher':'Student'}</small></div>${link('home','🏠','Home')}<h3>STUDY</h3>${link('study','🎒','Study corner')}${Object.entries(SEC).map(([k,[i,t]])=>link(k,i,t)).join('')}<h3>COMPETE</h3>${link('quizzes','🎯','Challenges')}${link('rank','🏆','Rankings')}<h3>${isAdmin?'TEACHER':'ME'}</h3>${isAdmin?link('new','➕','New challenge')+link('students','👥','Students'):link('mine','👤','My profile')}<button class="item" id="dm">🌓 &nbsp;Dark mode</button><button id="logout">↪ Log out</button></div><nav class="nav">${tabs.map(([k,t])=>`<button data-tab="${k}" class="${k===on?'on':''}"><span aria-hidden="true">${{home:'🏠',quizzes:'🎯',study:'🎒',students:'👥',rank:'🏆',mine:'👤'}[k]}</span>${t}</button>`).join('')}</nav>`};
+ return `<div class="head"><button id="burger" aria-label="Menu">≡</button><b>QuizNest</b></div><div class="drawer" id="drawer" hidden><div class="who"><button id="shut" aria-label="Close menu">✕</button>${av(name,auth.currentUser.uid)}<h2>${esc(name)}</h2><small>${isAdmin?'Teacher':'Student'}</small></div>${link('home','🏠','Home')}<h3>STUDY</h3>${link('study','🎒','Study corner')}${link('plan','📅','Study planner')}${Object.entries(SEC).map(([k,[i,t]])=>link(k,i,t)).join('')}<h3>COMPETE</h3>${link('quizzes','🎯','Challenges')}${link('rank','🏆','Rankings')}<h3>${isAdmin?'TEACHER':'ME'}</h3>${isAdmin?link('new','➕','New challenge')+link('students','👥','Students'):link('mine','👤','My profile')}<button class="item" id="dm">🌓 &nbsp;Dark mode</button><button id="logout">↪ Log out</button></div><nav class="nav">${tabs.map(([k,t])=>`<button data-tab="${k}" class="${k===on?'on':''}"><span aria-hidden="true">${{home:'🏠',quizzes:'🎯',study:'🎒',students:'👥',rank:'🏆',mine:'👤'}[k]}</span>${t}</button>`).join('')}</nav>`};
 const wire=()=>{
  clearInterval(tick); scrollTo(0,0);
  app.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>section(b.dataset.sec).catch(fail));
  $('logout').onclick=()=>auth.signOut(); $('dm').onclick=()=>$('theme').click();
  $('burger').onclick=()=>$('drawer').hidden=false; $('shut').onclick=()=>$('drawer').hidden=true;
  app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
-  const go={home,study,quizzes:challenges,new:create,students,rank:()=>rankings(),mine}[b.dataset.tab];
+  const go={home,study,plan:()=>planner(),quizzes:challenges,new:create,students,rank:()=>rankings(),mine}[b.dataset.tab];
   Promise.resolve(go()).catch(fail);
  });
 };
@@ -207,6 +230,7 @@ const QUOTES=['Small steps every day lead to big results.','Practise today, be c
 async function home(){
  const get=async t=>(await db.collection('materials').where('type','==',t).get()).docs.map(x=>({id:x.id,...x.data()}));
  const [note,sets,notes,vids,qs,sc,prog]=await Promise.all([get('announce'),get('cards'),get('notes'),get('videos'),db.collection('quizzes').get(),allScores(),getProg()]);
+ const cls=await getPlan();
  const now=Date.now(), day=Math.floor((now+36e5)/864e5), prac=+new Date(2027,4,4), writ=+new Date(2027,5,1), start=+new Date(2026,8,1);
  const cards=sets.flatMap(x=>x.cards||[]), c=cards[Math.floor(now/36e5)%(cards.length||1)];
  const openNow=qs.docs.filter(d=>{const q=d.data();return !(q.opens>now)&&!(q.closes&&q.closes<now)});
@@ -220,6 +244,7 @@ async function home(){
  (isAdmin?`<div class="box">Students <b>${students}</b> · Challenges <b>${qs.size}</b> · Average <b>${Math.round(100*sc.reduce((a,r)=>a+r.score,0)/(sc.reduce((a,r)=>a+r.total,0)||1))}%</b></div><input id="ann" placeholder="Announcement (leave empty to remove)"><button id="post">Post announcement</button>`:`<div class="box" style="background:#e8821e26">🔥 <b>${streak(prog.days||{})}-day streak</b><br><small>${(prog.days||{})[today()]?'Done for today. Come back tomorrow.':'Study today to keep it going.'}</small></div>`)+
  `<div class="row" style="align-items:stretch;flex-wrap:nowrap">${timer('🗓️ Practicals',prac,'#2f74d0')}${timer('✏️ Written exams',writ,'#7b55d6')}</div><p style="text-align:center"><b>Final Say</b></p>`+
  openNow.map(d=>`<div class="box"><b>${esc(d.data().title)}</b><br><button data-tab="quizzes">Open challenges</button></div>`).join('')+
+ `<h2>Today's plan</h2>`+(planTasks(cls,prog).filter(t=>t.day===new Date().getDay()).map(t=>`<div class="box"><b>${esc(t.time||'')} ${esc(t.title)}</b>${(prog.planDone||{})[t.id]===today()?' ✓':''}</div>`).join('')||'<p>Nothing planned today.</p>')+'<button data-tab="plan">Open study planner</button>'+
  (isAdmin?'':lastCard(prog.last)+(Object.keys(subs).length?'<h2>Subject progress</h2><div class="box">'+Object.entries(subs).map(([k,[a,b]])=>meter(k,Math.round(100*a/b))).join('')+'</div>':''))+
  (c?`<button id="fc" class="box" style="width:100%;background:var(--bg);color:var(--fg)">🗂️ Flashcard of the hour<br><b>${esc(c.q)}</b><br><small>Tap to reveal</small></button>`:'')+
  `<div class="box">💡 <i>${QUOTES[day%QUOTES.length]}</i></div>`+soon();
